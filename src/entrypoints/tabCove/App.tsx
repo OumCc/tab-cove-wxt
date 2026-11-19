@@ -5,6 +5,7 @@ import { Alert, Button, MantineProvider, Menu } from '@mantine/core';
 import { Notifications, notifications } from '@mantine/notifications';
 import { IconArrowDown, IconArrowUp, IconDatabase, IconEdit, IconFolder, IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand, IconLayoutSidebarRight, IconMinus, IconPlus, IconSearch, IconSettings, IconTrash } from '@tabler/icons-react';
 import { browser } from 'wxt/browser';
+import { version } from '../../../package.json';
 import { useWorkspace } from '../../store/workspace.ts';
 import { useUiPreferences } from '../../store/uiPreferences.ts';
 import { browserOperation, getSavePreview } from '../../services/core.ts';
@@ -211,6 +212,7 @@ function Workspace() {
         <button ref={dataTransferTrigger} title={t('Data management')} aria-label={t('Data management')} onClick={() => setDataTransferOpen(true)} disabled={busy}><IconDatabase size={18} aria-hidden="true" /><span className="label">{t('Data management')}</span></button>
         <button title={sidebarCollapsed ? t('Expand sidebar') : t('Collapse sidebar')} aria-expanded={!sidebarCollapsed} onClick={() => updateUi({ sidebarCollapsed: !sidebarCollapsed })}>{sidebarCollapsed ? <IconLayoutSidebarLeftExpand size={18} /> : <IconLayoutSidebarLeftCollapse size={18} />}<span className="label">{t('Collapse')}</span></button>
         <div className="local-status"><span />{t('Saved on this device')}</div>
+        <div className="extension-version">v{version}</div>
       </footer>
     </aside>
     <main className="main-panel" data-scroll-panel aria-busy={busy}>
