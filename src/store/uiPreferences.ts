@@ -1,10 +1,10 @@
 /**
- * 界面偏好（风格、明暗模式、语言、侧栏收起）：属于本机的展示状态，不进入资料库文档。
+ * 界面偏好（风格、明暗模式、语言、侧栏收起、收藏标签布局）：属于本机的展示状态，不进入资料库文档。
  * 使用同步的 localStorage，保证首次渲染前即可读取，避免主题闪烁。
  */
 import { create } from 'zustand';
 import { languagePreference } from '../i18n/core.ts';
-import type { UiPreferences } from '../types/uiPreferences.ts';
+import { isCollectionView, type UiPreferences } from '../types/uiPreferences.ts';
 
 export type { ColorMode, UiPreferences } from '../types/uiPreferences.ts';
 
@@ -28,11 +28,12 @@ function readStored(): UiPreferences {
     themeId: typeof stored.themeId === 'string' ? stored.themeId : '',
     colorMode: stored.colorMode === 'light' || stored.colorMode === 'dark' ? stored.colorMode : 'system',
     sidebarCollapsed: typeof stored.sidebarCollapsed === 'boolean' ? stored.sidebarCollapsed : window.innerWidth <= NARROW_WINDOW,
+    collectionView: isCollectionView(stored.collectionView) ? stored.collectionView : 'card',
   };
 }
 
-function pickPreferences({ themeId, colorMode, sidebarCollapsed, language }: UiPreferences): UiPreferences {
-  return { themeId, colorMode, sidebarCollapsed, language };
+function pickPreferences({ themeId, colorMode, sidebarCollapsed, language, collectionView }: UiPreferences): UiPreferences {
+  return { themeId, colorMode, sidebarCollapsed, language, collectionView };
 }
 
 /** 界面偏好的唯一来源；主题同步与组件都订阅它。 */

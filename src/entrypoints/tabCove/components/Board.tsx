@@ -5,7 +5,9 @@ import { Button, Menu } from '@mantine/core';
 import { IconArrowDown, IconArrowUp, IconArrowsMove, IconArrowsShuffle, IconCheck, IconChevronDown, IconChevronRight, IconDownload, IconEdit, IconExternalLink, IconGripVertical, IconListCheck, IconPlus, IconStack2, IconTrash } from '@tabler/icons-react';
 import { GROUP_COLORS } from '../../../services/libraryModel.ts';
 import type { Collection, GroupColor, Preferences, SavedTab, Space } from '../../../types/core.ts';
+import type { CollectionView } from '../../../types/uiPreferences.ts';
 import { DropZone, Favicon, MoreMenu, Tool, groupColorLabel, groupColors, type DragItem } from './ui';
+/** 将集合与标签的操作交给工作台处理。 */
 export interface BoardActions {
   create(beforeId?: string): void; rename(collection: Collection): void; remove(collection: Collection): void;
   /** 保存固定组色，传入 null 时恢复为随机颜色。 */
@@ -20,7 +22,9 @@ export interface BoardActions {
   reorderTab(tab: SavedTab, collectionId: string, beforeId?: string): void;
   startDrag(event: DragEvent, item: DragItem): void;
   dropCollection(targetId: string, beforeId?: string): void;
-  dropGap(beforeId?: string): void; merge(targetId: string): void;
+  /** 落在最后一个集合之后时传入 null。 */
+  dropGap(beforeId: string | null): void;
+  merge(targetId: string): void;
 }
 
 function colorSwatch(color?: GroupColor) {
@@ -66,8 +70,8 @@ interface TabSelection {
 }
 
 /** 在当前空间展示集合，任一时刻仅允许一个集合处于勾选状态。 */
-export function Board({ space, collapsed, toggle, restoreMode, groupsAvailable, drag, actions }: {
-  space: Space; collapsed: Set<string>; toggle(id: string): void;
+export function Board({ space, view, collapsed, toggle, restoreMode, groupsAvailable, drag, actions }: {
+  space: Space; view: CollectionView; collapsed: Set<string>; toggle(id: string): void;
   restoreMode: Preferences['restoreMode']; groupsAvailable: boolean; drag?: DragItem; actions: BoardActions;
 }) {
   useI18n();
@@ -78,6 +82,7 @@ export function Board({ space, collapsed, toggle, restoreMode, groupsAvailable, 
   const canOpen = items.length > 0 && !selection?.opening;
   const ask = restoreMode === 'ask';
   const draggingTab = drag?.kind === 'tab' || drag?.kind === 'live';
+  const showCardTools = view === 'card';
 
   useEffect(() => {
     if (selection && !activeCollection) setSelection(undefined);
@@ -120,7 +125,7 @@ export function Board({ space, collapsed, toggle, restoreMode, groupsAvailable, 
     }
   }
 
-  function gap(beforeId?: string) { return <DropZone active={!!drag && ['tab', 'live', 'collection'].includes(drag.kind)} label={drag?.kind === 'collection' ? t('Move collection here') : t('Create a collection here')} onDrop={() => actions.dropGap(beforeId)} className="collection-gap" />; }
+  function gap(beforeId: string | null) { return <DropZone active={!!drag && ['tab', 'live', 'collection'].includes(drag.kind)} label={drag?.kind === 'collection' ? t('Move collection here') : t('Create a collection here')} onDrop={() => actions.dropGap(beforeId)} className="collection-gap" />; }
   return <div className="collections" onKeyDown={event => {
     if (event.key === 'Escape' && !event.defaultPrevented && !event.nativeEvent.isComposing) cancelSelection();
   }}>
@@ -153,8 +158,8 @@ export function Board({ space, collapsed, toggle, restoreMode, groupsAvailable, 
               >
                 {picking ? t('Open selected tabs') : <IconListCheck size={18} aria-hidden="true" />}
               </Tool>
-              <Tool label={t('Save session into {name}', { name: c.name })} onClick={() => actions.save(c)}><IconDownload size={18} /></Tool>
               <MoreMenu label={t('Options for {name}', { name: c.name })}>
+                <Menu.Item leftSection={<IconDownload size={16} />} onClick={() => actions.save(c)}>{t('Save session to this collection')}</Menu.Item>
                 <Menu.Item leftSection={<IconEdit size={16} />} onClick={() => actions.rename(c)}>{t('Rename')}</Menu.Item>
                 <Menu.Item leftSection={<IconArrowsMove size={16} />} onClick={() => actions.move(c)}>{t('Move to space')}</Menu.Item>
                 <Menu.Item onClick={() => actions.mergeCollection(c)}>{t('Merge into collection')}</Menu.Item>
@@ -185,12 +190,12 @@ export function Board({ space, collapsed, toggle, restoreMode, groupsAvailable, 
             {picking.error && <p className="inline-error" role="alert">{picking.error}</p>}
           </>}
           {!picking && drag?.kind === 'collection' && drag.id !== c.id && <DropZone active label={t('Merge into {name}', { name: c.name })} className="merge-zone" onDrop={() => actions.merge(c.id)} />}
-          {!collapsed.has(c.id) && <div className="card-grid">
+          {!collapsed.has(c.id) && <div className="card-grid" data-view={view}>
             {c.tabs.map((tab, ti) => {
               const content = <>
                 <Favicon url={tab.url} title={tab.title} />
                 <span className="card-title">{tab.title}</span>
-                <small>{new URL(tab.url).hostname.replace(/^www\./, '')}</small>
+                {view !== 'compact' && <small>{new URL(tab.url).hostname.replace(/^www\./, '')}</small>}
               </>;
               return <DropZone key={tab.id} active={!picking && draggingTab && drag?.id !== tab.id} label={t('Insert before {name}', { name: tab.title })} className="card-drop" onDrop={() => actions.dropCollection(c.id, tab.id)}>
                 <article className="tab-card" draggable={!picking} onDragStart={event => {
@@ -204,14 +209,19 @@ export function Board({ space, collapsed, toggle, restoreMode, groupsAvailable, 
                     />
                   </label> : <>
                     <button className="card-open" title={tab.url} onClick={() => actions.openTab(tab)}>{content}</button>
-                    <Tool className="tool card-delete" label={t('Remove {name}', { name: tab.title })} onClick={() => actions.removeTab(tab)}><IconTrash size={16} /></Tool>
+                    {showCardTools && <Tool className="tool card-delete" label={t('Remove {name}', { name: tab.title })} onClick={() => actions.removeTab(tab)}><IconTrash size={16} /></Tool>}
                     <div className="card-tools">
-                      <Tool label={t('Edit title & URL')} onClick={() => actions.editTab(tab)}><IconEdit size={16} /></Tool>
+                      {showCardTools && <Tool label={t('Edit title & URL')} onClick={() => actions.editTab(tab)}><IconEdit size={16} /></Tool>}
                       <MoreMenu label={t('Options for {name}', { name: tab.title })}>
+                        {!showCardTools && <Menu.Item leftSection={<IconEdit size={15} />} onClick={() => actions.editTab(tab)}>{t('Edit title & URL')}</Menu.Item>}
                         <Menu.Item leftSection={<IconArrowsMove size={15} />} onClick={() => actions.moveTab(tab)}>{t('Move to collection')}</Menu.Item>
                         <Menu.Item onClick={() => actions.newCollectionFromTab(tab)}>{t('Move to new collection')}</Menu.Item>
                         <Menu.Item disabled={ti === 0} onClick={() => actions.reorderTab(tab, c.id, c.tabs[ti - 1]?.id)}>{t('Move earlier')}</Menu.Item>
                         <Menu.Item disabled={ti === c.tabs.length - 1} onClick={() => actions.reorderTab(tab, c.id, c.tabs[ti + 2]?.id)}>{t('Move later')}</Menu.Item>
+                        {!showCardTools && <>
+                          <Menu.Divider />
+                          <Menu.Item color="red" leftSection={<IconTrash size={15} />} onClick={() => actions.removeTab(tab)}>{t('Remove tab')}</Menu.Item>
+                        </>}
                       </MoreMenu>
                     </div>
                   </>}
@@ -224,6 +234,6 @@ export function Board({ space, collapsed, toggle, restoreMode, groupsAvailable, 
         </section>
       </div>;
     })}
-    {gap()}
+    {gap(null)}
   </div>;
 }

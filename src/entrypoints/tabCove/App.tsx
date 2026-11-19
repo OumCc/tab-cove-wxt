@@ -21,6 +21,7 @@ import { Search, type SearchResult } from './components/Search';
 import { DropZone, MoreMenu, Tool, groupColorLabel, type DragItem } from './components/ui';
 import { LanguageMenu } from './components/LanguageMenu';
 import { AppearanceMenu } from './components/AppearanceMenu';
+import { CollectionViewMenu } from './components/CollectionViewMenu';
 import { toMantineTheme, useActiveTheme } from './theme/index.ts';
 import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
@@ -39,6 +40,7 @@ function Workspace() {
   const [drag, setDrag] = useState<DragItem>(); const [report, setReport] = useState<OperationReport>();
   const [working, setWorking] = useState(false); const [currentWindowId, setCurrentWindowId] = useState<number>();
   const sidebarCollapsed = useUiPreferences(s => s.sidebarCollapsed); const updateUi = useUiPreferences(s => s.update); const [rightbar, setRightbar] = useState(true);
+  const collectionView = useUiPreferences(s => s.collectionView);
   const operationLock = useRef(false); const dialogId = useRef(0); const dragRef = useRef<DragItem | undefined>(undefined);
   const scrollFrame = useRef<number | undefined>(undefined); const scrollTarget = useRef<{ element: HTMLElement; speed: number } | undefined>(undefined);
   const busy = working || state.pending;
@@ -116,9 +118,9 @@ function Workspace() {
       if (item.kind === 'live') { const tab = getLiveTab(item.id); await save({ windowId: tab.windowId, tabId: tab.id }, { collectionId, beforeId }); }
     });
   }
-  function dropGap(beforeId?: string) {
+  function dropGap(beforeId: string | null) {
     const item = takeDrag(); if (!item || !space) return;
-    if (item.kind === 'collection') { run(() => mutate({ type: 'collection:move', id: item.id, spaceId: space.id, beforeId })); return; }
+    if (item.kind === 'collection') { run(() => mutate({ type: 'collection:move', id: item.id, spaceId: space.id, beforeId: beforeId ?? undefined })); return; }
     nameForm(t('New collection'), '', async name => {
       if (item.kind === 'tab') await mutate({ type: 'tab:newCollection', id: item.id, spaceId: space.id, name, beforeId });
       else if (item.kind === 'live') { const tab = getLiveTab(item.id); await save({ windowId: tab.windowId, tabId: tab.id }, { spaceId: space.id, name, beforeId }); }
@@ -219,9 +221,19 @@ function Workspace() {
       {library && !space && <div className="empty-state board-empty"><IconFolder size={42} stroke={1.2} /><h2>{t('Make room for your next idea')}</h2><p>{t('Create a space to start organizing your tabs.')}</p><button className="primary-button" onClick={newSpace}>{t('Create Space')}</button></div>}
       {space && <fieldset className="workspace-fieldset" disabled={busy || !!state.libraryError}>
         <header className="space-header"><div className="space-title"><span className={`space-symbol color-${spaceIndex % 5}`}>{space.name.slice(0, 1).toUpperCase()}</span><h1>{space.name}</h1><span className="space-stats">{count('collections', space.collections.length)} <span>·</span> {count('tabs', space.collections.reduce((n, c) => n + c.tabs.length, 0))}</span></div></header>
-        <div className="board-toolbar"><div className="toolbar-left"><span className="order-label"><IconArrowDown size={15} />{t('Custom order')}</span><span className="toolbar-divider" /><Tool label={t('Expand all collections')} onClick={() => setCollapsed(new Set())}><IconPlus size={19} /></Tool><Tool label={t('Collapse all collections')} onClick={() => setCollapsed(new Set(space.collections.map(c => c.id)))}><IconMinus size={19} /></Tool></div><button className="primary-button" onClick={() => boardActions.create()}><IconPlus size={18} />{t('New Collection')}</button></div>
+        <div className="board-toolbar">
+          <div className="toolbar-left">
+            <span className="order-label"><IconArrowDown size={15} />{t('Custom order')}</span><span className="toolbar-divider" />
+            <Tool label={t('Expand all collections')} onClick={() => setCollapsed(new Set())}><IconPlus size={19} /></Tool>
+            <Tool label={t('Collapse all collections')} onClick={() => setCollapsed(new Set(space.collections.map(c => c.id)))}><IconMinus size={19} /></Tool>
+          </div>
+          <div className="toolbar-actions">
+            <CollectionViewMenu view={collectionView} onChange={collectionView => updateUi({ collectionView })} />
+            <button className="primary-button" onClick={() => boardActions.create()}><IconPlus size={18} />{t('New Collection')}</button>
+          </div>
+        </div>
         {library?.preferences.saveDisposition !== 'ask' && <div className="preference-note">{t(library?.preferences.saveDisposition === 'close' ? 'Saved tabs will be closed after saving.' : 'Saved tabs will stay open.')} <button className="text-button" onClick={settings}>{t('Change')}</button></div>}
-        <Board key={space.id} space={space} collapsed={collapsed}
+        <Board key={space.id} space={space} view={collectionView} collapsed={collapsed}
           toggle={id => setCollapsed(prev => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next; })}
           restoreMode={library!.preferences.restoreMode} groupsAvailable={snapshot?.groupsAvailable !== false}
           drag={drag} actions={boardActions}

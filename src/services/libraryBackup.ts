@@ -1,7 +1,7 @@
 /** 规范化离线备份，仅依赖纯资料库模型；文件读取及写库由调用方负责。 */
 import type { BackupDocument, ImportMode } from '../types/backup.ts';
 import type { LibraryDocument } from '../types/core.ts';
-import type { UiPreferences } from '../types/uiPreferences.ts';
+import { isCollectionView, type UiPreferences } from '../types/uiPreferences.ts';
 import { AppError, validateLibrary } from './libraryModel.ts';
 
 /** 文件读取、消息校验和序列化共用的 UTF-8 字节上限。 */
@@ -33,11 +33,13 @@ function normalizeLibrary(value: unknown): LibraryDocument {
 }
 function normalizeUiPreferences(value: unknown): UiPreferences {
   if (!object(value)) invalidBackup();
-  const { themeId, colorMode, language, sidebarCollapsed } = value;
+  const { themeId, colorMode, language, sidebarCollapsed, collectionView } = value;
   if (typeof themeId !== 'string' || typeof sidebarCollapsed !== 'boolean'
     || (colorMode !== 'light' && colorMode !== 'dark' && colorMode !== 'system')
-    || (language !== 'en' && language !== 'zh-CN' && language !== 'zh-TW' && language !== 'system')) invalidBackup();
-  return { themeId, colorMode, language, sidebarCollapsed };
+    || (language !== 'en' && language !== 'zh-CN' && language !== 'zh-TW' && language !== 'system')
+    || (collectionView !== undefined && !isCollectionView(collectionView))) invalidBackup();
+  // 早期 v1 备份缺少布局字段，按与原界面一致的卡片布局恢复。
+  return { themeId, colorMode, language, sidebarCollapsed, collectionView: collectionView ?? 'card' };
 }
 function normalizeBackup(value: unknown): BackupDocument {
   if (!object(value) || value.format !== 'tab-cove-backup' || !Number.isSafeInteger(value.formatVersion)) invalidBackup();

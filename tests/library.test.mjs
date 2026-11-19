@@ -9,7 +9,7 @@ function fixture() {
   const act = command => { doc = applyCommand(doc, command, id); return doc; };
   const spaceId = doc.spaces[0].id;
   act({ type: 'collection:create', spaceId, name: 'Work' });
-  act({ type: 'collection:create', spaceId, name: 'Reading' });
+  act({ type: 'collection:create', spaceId, name: 'Reading', beforeId: null });
   const [a, b] = doc.spaces[0].collections.map(c => c.id);
   act({ type: 'tabs:save', target: { collectionId: a }, tabs: ['a', 'b', 'c'].map(title => ({ title, url: `https://example.com/${title}` })) });
   return { get doc() { return doc; }, act, id, a, b, spaceId };
@@ -63,11 +63,32 @@ test('collection colors can switch from saved grey to random and back to a fixed
   }
   assert.equal(f.doc.spaces[0].collections[0].groupColor, 'purple');
 });
+test('manual creation, saving a session and moving a tab to a new collection prepend by default', () => {
+  const f = fixture();
+  const tab = f.doc.spaces[0].collections[0].tabs[0];
+  const saved = { title: 'Saved page', url: 'https://example.com/saved' };
+  f.act({ type: 'collection:create', spaceId: f.spaceId, name: 'Manual' });
+  f.act({ type: 'tabs:save', target: { spaceId: f.spaceId, name: 'Session' }, tabs: [saved] });
+  f.act({ type: 'tab:newCollection', id: tab.id, spaceId: f.spaceId, name: 'Moved tab' });
+  const collections = f.doc.spaces[0].collections;
+  assert.deepEqual(collections.map(c => c.name), ['Moved tab', 'Session', 'Manual', 'Work', 'Reading']);
+  assert.deepEqual(collections[0].tabs, [tab]);
+  assert.equal(collections[1].tabs[0].url, saved.url);
+});
 test('gap creation is one change and retains the moved card identity', () => {
   const f = fixture(); const tab = f.doc.spaces[0].collections[0].tabs[0];
   f.act({ type: 'tab:newCollection', id: tab.id, spaceId: f.spaceId, name: 'New', beforeId: f.b });
   assert.equal(f.doc.spaces[0].collections[1].name, 'New');
   assert.deepEqual(f.doc.spaces[0].collections[1].tabs, [tab]);
+});
+test('explicit collection gaps still support inserting before an anchor and at the end', () => {
+  const f = fixture();
+  const tab = f.doc.spaces[0].collections[0].tabs[0];
+  const tabs = [{ title: 'Live tab', url: 'https://example.com/live' }];
+  f.act({ type: 'tab:newCollection', id: tab.id, spaceId: f.spaceId, name: 'Moved tab', beforeId: null });
+  f.act({ type: 'tabs:save', target: { spaceId: f.spaceId, name: 'Before reading', beforeId: f.b }, tabs });
+  f.act({ type: 'tabs:save', target: { spaceId: f.spaceId, name: 'At end', beforeId: null }, tabs });
+  assert.deepEqual(f.doc.spaces[0].collections.map(c => c.name), ['Work', 'Before reading', 'Reading', 'Moved tab', 'At end']);
 });
 test('moving a collection and deleting the old space preserves moved content', () => {
   const f = fixture(); f.act({ type: 'space:create', name: 'Other' }); const target = f.doc.spaces[1].id;
@@ -86,7 +107,7 @@ test('repository serializes concurrent writes and reads the newest document for 
   let value; let id = 0; const repo = createLibraryRepository({ get: async () => structuredClone(value), set: async v => { await new Promise(resolve => setTimeout(resolve, 3)); value = structuredClone(v); } }, () => String(++id));
   const initial = await repo.get(); const spaceId = initial.spaces[0].id;
   await Promise.all(['A', 'B'].map(name => repo.mutate({ type: 'collection:create', spaceId, name })));
-  assert.deepEqual((await repo.get()).spaces[0].collections.map(c => c.name), ['A', 'B']);
+  assert.deepEqual((await repo.get()).spaces[0].collections.map(c => c.name), ['B', 'A']);
 });
 test('failed writes do not mutate persisted data or poison the queue', async () => {
   const f = fixture(); let value = structuredClone(f.doc); let fail = true;

@@ -5,7 +5,7 @@ import { applyImport, countLibrary, MAX_BACKUP_BYTES, parseBackup, serializeBack
 import { createLibraryRepository } from '../src/services/libraryRepository.ts';
 
 const time = '2026-11-17T08:09:10.123Z';
-const preferences = { themeId: 'future-theme', colorMode: 'dark', language: 'zh-TW', sidebarCollapsed: true };
+const preferences = { themeId: 'future-theme', colorMode: 'dark', language: 'zh-TW', sidebarCollapsed: true, collectionView: 'compact' };
 const url = 'https://example.test/?q=%E4%B8%AD#section';
 function library() {
   return { schemaVersion: 1, revision: 20, spaces: [
@@ -26,6 +26,12 @@ test('backup round trip preserves complete ordered data and prefers exact known 
   for (const node of [extended, extended.library, extended.library.preferences, extended.library.spaces[0], extended.library.spaces[0].collections[0], extended.uiPreferences]) node.extra = 1;
   assert.deepEqual(parseBackup('\uFEFF' + JSON.stringify(extended)), envelope);
   assert.deepEqual(parseBackup(serializeBackup(extended.library, extended.uiPreferences, time)), envelope);
+});
+
+test('a v1 backup without a collection view defaults to card', () => {
+  const oldBackup = { ...backup(), uiPreferences: { ...preferences, collectionView: undefined } };
+  assert.deepEqual(parseBackup(JSON.stringify(oldBackup)).uiPreferences, { ...preferences, collectionView: 'card' });
+  assert.throws(() => parseBackup(JSON.stringify({ ...oldBackup, uiPreferences: { ...preferences, collectionView: 'grid' } })), { code: 'INVALID_INPUT' });
 });
 
 test('parser distinguishes unsupported versions and rejects malformed or unrelated JSON', () => {

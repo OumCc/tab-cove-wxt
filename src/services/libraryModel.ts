@@ -54,6 +54,9 @@ function insert<T extends { id: string }>(items: T[], item: T, beforeId?: string
   if (index < 0) throw new AppError('NOT_FOUND', 'The drop position has changed. Please try again.');
   items.splice(index, 0, item);
 }
+function insertNewCollection(collections: Collection[], collection: Collection, beforeId: string | null | undefined = collections[0]?.id) {
+  insert(collections, collection, beforeId ?? undefined);
+}
 function remove<T extends { id: string }>(items: T[], id: string) { items.splice(items.findIndex(i => i.id === id), 1); }
 /** 生成一次可原子持久化的变更；ID 生成器注入以支持可重复的失败／并发测试。 */
 export function applyCommand(document: LibraryDocument, command: LibraryCommand, id: () => string): LibraryDocument {
@@ -67,7 +70,12 @@ export function applyCommand(document: LibraryDocument, command: LibraryCommand,
       const s = findSpace(d, command.id); if (command.beforeId === s.id) break;
       remove(d.spaces, s.id); insert(d.spaces, s, command.beforeId); break;
     }
-    case 'collection:create': insert(findSpace(d, command.spaceId).collections, { id: id(), name: name(command.name), tabs: [], ...(command.groupColor ? { groupColor: command.groupColor } : {}) }, command.beforeId); break;
+    case 'collection:create': {
+      const { collections } = findSpace(d, command.spaceId);
+      const collection = { id: id(), name: name(command.name), tabs: [], ...(command.groupColor ? { groupColor: command.groupColor } : {}) };
+      insertNewCollection(collections, collection, command.beforeId);
+      break;
+    }
     case 'collection:rename': findCollection(d, command.id).collection.name = name(command.name); break;
     case 'collection:setGroupColor': {
       const { collection } = findCollection(d, command.id);
@@ -98,7 +106,9 @@ export function applyCommand(document: LibraryDocument, command: LibraryCommand,
     }
     case 'tab:newCollection': {
       const source = findTab(d, command.id); const space = findSpace(d, command.spaceId);
-      remove(source.collection.tabs, source.tab.id); insert(space.collections, { id: id(), name: name(command.name), tabs: [source.tab] }, command.beforeId); break;
+      remove(source.collection.tabs, source.tab.id);
+      insertNewCollection(space.collections, { id: id(), name: name(command.name), tabs: [source.tab] }, command.beforeId);
+      break;
     }
     case 'tabs:save': {
       if (!command.tabs.length) invalid('There are no tabs to save.');
@@ -106,7 +116,7 @@ export function applyCommand(document: LibraryDocument, command: LibraryCommand,
       if ('collectionId' in command.target) target = findCollection(d, command.target.collectionId).collection;
       else {
         target = { id: id(), name: name(command.target.name), tabs: [], ...(command.target.groupColor ? { groupColor: command.target.groupColor } : {}) };
-        insert(findSpace(d, command.target.spaceId).collections, target, command.target.beforeId);
+        insertNewCollection(findSpace(d, command.target.spaceId).collections, target, command.target.beforeId);
       }
       for (const tab of command.tabs) {
         if (!validUrl(tab.url)) invalid('Only http:// and https:// pages can be saved.');
