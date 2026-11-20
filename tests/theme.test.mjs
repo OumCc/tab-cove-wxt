@@ -12,7 +12,7 @@ function fakeRoot() {
 test('glow is written when defined and reset to transparent when switching away', () => {
   const root = fakeRoot();
   applyTheme(findTheme('aurora'), 'dark', root);
-  assert.equal(root.vars.get('--tc-glow'), 'rgba(181, 209, 74, 0.12)');
+  assert.equal(root.vars.get('--tc-glow'), findTheme('aurora').dark.glow);
   applyTheme(findTheme('graphite'), 'dark', root);
   assert.equal(root.vars.get('--tc-glow'), 'transparent');
   applyTheme(findTheme('aurora'), 'light', root);

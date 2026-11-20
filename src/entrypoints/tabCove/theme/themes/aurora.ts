@@ -1,4 +1,4 @@
-/** 极光苔：取自绿色能量球意象。暗色为绿调墨黑配克制的荧光黄绿与微弱光晕；浅色为纸白配深橄榄，荧光绿只做品牌点缀。 */
+/** 极光苔：取自绿色能量球意象。暗色为冷青绿墨黑配暖荧光黄绿，以光晕与光边表现光源；浅色为纸白配深橄榄，荧光绿只做品牌点缀。 */
 import type { ThemeDefinition } from '../tokens.ts';
 
 export const aurora: ThemeDefinition = {
@@ -15,13 +15,14 @@ export const aurora: ThemeDefinition = {
     spaceColors: ['#6a8f1a', '#2f8f6e', '#b8891c', '#3d8597', '#8466b0'],
   },
   dark: {
-    sidebar: '#0c110a', board: '#10160d', panel: '#10160d', surface: '#172012', elevated: '#1a2414',
-    border: '#253220', borderStrong: '#36472b',
-    text: '#bfcab0', textStrong: '#e4ebd3', textMuted: '#8b9a7b', textSubtle: '#5f6d53',
-    hover: '#1d2817', selected: '#24321b',
+    // 暗部取冷青绿（色相约 150°），与暖黄绿 accent 拉开冷暖；两侧栏比中间更暗，形成暗角。
+    sidebar: '#070d0b', board: '#0b1411', panel: '#090f0d', surface: '#121c16', elevated: '#16211a',
+    border: '#1f2d24', borderStrong: '#2f4234',
+    text: '#bfcab0', textStrong: '#e4ebd3', textMuted: '#869683', textSubtle: '#58695c',
+    hover: '#17221b', selected: '#1e2c22',
     accent: '#b5d14a', accentHover: '#c6e04f', onAccent: '#141c08',
     brand: '#c6e04f', onBrand: '#141c08', danger: '#f08a7a', onSpace: '#0c110a',
     spaceColors: ['#b5d14a', '#5fc29a', '#e3b95a', '#7fb6c2', '#b9a4dc'],
-    glow: 'rgba(181, 209, 74, 0.12)',
+    glow: '#c6e04f',
   },
 };

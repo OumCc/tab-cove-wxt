@@ -1,5 +1,14 @@
 /* 工作台样式：颜色只消费 theme/ 注入的 --tc-* token，不写死任何风格色值；新增风格无需改动本文件。 */
 :root { --sidebar-width: 208px; --rail-width: 56px; --rightbar-width: clamp(260px, 21vw, 320px); }
+/* 环境光分档：--tc-glow 未定义的风格为 transparent，派生值同为透明，以下所有光效自动消失。 */
+:root {
+  --glow-edge: color-mix(in srgb, var(--tc-glow) 14%, transparent);
+  --glow-soft: color-mix(in srgb, var(--tc-glow) 18%, transparent);
+  --glow-lit: color-mix(in srgb, var(--tc-glow) 55%, transparent);
+  /* 悬停：顶部光边点亮、边缘描一圈光、下方漫出柔光，模拟光丝掠过卡片。 */
+  --glow-hover: inset 0 1px 0 var(--glow-lit), 0 0 0 1px color-mix(in srgb, var(--tc-glow) 30%, transparent), 0 6px 20px -6px color-mix(in srgb, var(--tc-glow) 35%, transparent);
+  --glow-hover-fill: linear-gradient(to bottom, color-mix(in srgb, var(--tc-glow) 7%, transparent), transparent 70%);
+}
 /* 把 Mantine 的表面色桥接到主题 token；三重 :root 用于压过 Mantine 自带的 :root[data-mantine-color-scheme] 规则。 */
 :root:root:root { --mantine-color-body: var(--tc-elevated); --mantine-color-text: var(--tc-text); --mantine-color-dimmed: var(--tc-text-muted); --mantine-color-placeholder: var(--tc-text-subtle); --mantine-color-default: var(--tc-surface); --mantine-color-default-hover: var(--tc-hover); --mantine-color-default-color: var(--tc-text-strong); --mantine-color-default-border: var(--tc-border-strong); }
 :root:root:root[data-color-mode='light'] { --mantine-color-gray-0: var(--tc-board); --mantine-color-gray-1: var(--tc-hover); --mantine-color-gray-2: var(--tc-border); --mantine-color-gray-3: var(--tc-border); --mantine-color-gray-4: var(--tc-border-strong); }
@@ -9,8 +18,7 @@ body { margin: 0; color: var(--tc-text); background: var(--tc-board); font-famil
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .45; }
-/* --tc-glow 未定义的风格为 transparent，以下光晕自动不可见。 */
-button:focus-visible, a:focus-visible { outline: 2px solid var(--tc-accent); outline-offset: 2px; box-shadow: 0 0 0 6px var(--tc-glow); }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--tc-accent); outline-offset: 2px; box-shadow: 0 0 0 6px var(--glow-soft); }
 button { -webkit-tap-highlight-color: transparent; }
 .workspace { --sidebar-current: var(--sidebar-width); --rightbar-current: var(--rightbar-width); display: grid; grid-template-columns: var(--sidebar-current) minmax(360px, 1fr) var(--rightbar-current); height: 100vh; overflow: hidden; transition: grid-template-columns .18s ease; }
 .sidebar-rail { --sidebar-current: var(--rail-width); }
@@ -48,7 +56,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .sidebar-rail .sidebar .label, .sidebar-rail .search-trigger kbd, .sidebar-rail .space-item > .tool, .sidebar-rail .local-status, .sidebar-rail .extension-version { display: none; }
 .sidebar-rail .spaces-heading { height: 1px; margin: 12px 6px; background: var(--tc-border); }
 /* 光晕挂在滚动容器自身背景上，滚动内容时保持在视口顶部。 */
-.main-panel { position: relative; min-width: 0; overflow-y: auto; background: radial-gradient(ellipse 70% 55% at 70% -15%, var(--tc-glow), transparent 70%), var(--tc-board); padding: 28px 32px 40px; }
+.main-panel { position: relative; min-width: 0; overflow-y: auto; background: radial-gradient(ellipse 85% 70% at 55% -10%, var(--glow-soft), transparent 65%), var(--tc-board); padding: 28px 32px 40px; }
 .panel-toggles { position: absolute; top: 12px; right: 12px; }
 .space-header { padding-right: 32px; }
 .space-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
@@ -63,8 +71,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .toolbar-divider { width: 1px; height: 16px; background: var(--tc-border-strong); margin: 0 4px; }
 .view-trigger { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 9px; border: 1px solid var(--tc-border); border-radius: 8px; background: var(--tc-surface); color: var(--tc-text); }
 .view-trigger:hover:not(:disabled), .view-trigger[aria-expanded='true'] { background: var(--tc-hover); color: var(--tc-text-strong); }
-.primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; color: var(--tc-on-accent); background: var(--tc-accent); border: none; border-radius: 8px; font-weight: 550; }
-.primary-button:hover { background: var(--tc-accent-hover); }
+.primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; color: var(--tc-on-accent); background: var(--tc-accent); border: none; border-radius: 8px; font-weight: 550; box-shadow: 0 0 16px -2px color-mix(in srgb, var(--tc-glow) 28%, transparent); transition: box-shadow .15s; }
+.primary-button:hover { background: var(--tc-accent-hover); box-shadow: 0 0 18px 0 color-mix(in srgb, var(--tc-glow) 42%, transparent); }
 .tool { width: 28px; height: 28px; border: 0; background: transparent; color: var(--tc-text-muted); display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; flex-shrink: 0; padding: 0; }
 .tool:hover:not(:disabled) { background: var(--tc-hover); color: var(--tc-text-strong); }
 .collection { border-bottom: 1px solid var(--tc-border); padding-bottom: 24px; }
@@ -89,16 +97,16 @@ button { -webkit-tap-highlight-color: transparent; }
 .collection-selection-remember { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .collection-selection-remember input, .card-select input { margin: 0; accent-color: var(--tc-accent); cursor: pointer; }
 .card-grid { --tab-height: 84px; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
-.tab-card { position: relative; background: var(--tc-surface); border: 1px solid var(--tc-border); border-radius: 10px; min-height: var(--tab-height); transition: border-color .15s; cursor: grab; }
-.tab-card:hover { border-color: var(--tc-border-strong); }
+.tab-card { position: relative; background: var(--tc-surface); border: 1px solid var(--tc-border); border-radius: 10px; min-height: var(--tab-height); box-shadow: inset 0 1px 0 var(--glow-edge); transition: border-color .15s, box-shadow .15s; cursor: grab; }
+.tab-card:hover { border-color: var(--tc-border-strong); background-image: var(--glow-hover-fill); box-shadow: var(--glow-hover); }
 .card-open { display: grid; grid-template-columns: 20px minmax(0, 1fr); grid-template-rows: auto auto; gap: 10px 8px; align-items: center; width: 100%; min-height: calc(var(--tab-height) - 2px); border: 0; background: none; color: inherit; text-align: left; padding: 14px; border-radius: inherit; }
 .card-title { font-size: 13px; font-weight: 500; color: var(--tc-text-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card-open small { grid-column: 1 / -1; color: var(--tc-text-subtle); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-select { cursor: pointer; user-select: none; }
 .card-grid[data-view='card'] .card-select .card-title { margin-right: 24px; }
 .card-select input { position: absolute; top: 14px; right: 14px; width: 16px; height: 16px; }
-.card-select:has(:focus-visible) { outline: 2px solid var(--tc-accent); outline-offset: 2px; box-shadow: 0 0 0 6px var(--tc-glow); }
-.tab-card:has(.card-select input:checked) { border-color: var(--tc-accent); background: var(--tc-selected); box-shadow: 0 0 0 3px var(--tc-glow); }
+.card-select:has(:focus-visible) { outline: 2px solid var(--tc-accent); outline-offset: 2px; box-shadow: 0 0 0 6px var(--glow-soft); }
+.tab-card:has(.card-select input:checked) { border-color: var(--tc-accent); background: var(--tc-selected); box-shadow: inset 0 1px 0 var(--glow-lit), 0 0 0 3px var(--glow-soft); }
 .favicon { display: inline-grid; place-items: center; width: 20px; height: 20px; flex-shrink: 0; background: var(--tc-hover); color: var(--tc-text-muted); border-radius: 5px; font-size: 10px; font-weight: 600; }
 .favicon img { width: 16px; height: 16px; object-fit: contain; }
 .card-delete, .card-tools { position: absolute; right: 8px; opacity: 0; pointer-events: none; }
@@ -158,8 +166,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .window-title { font-size: 13px; font-weight: 500; color: var(--tc-text-strong); margin: 0 4px 2px; }
 .window-tools, .group-tools { display: flex; align-items: center; gap: 2px; font-size: 11px; color: var(--tc-text-muted); margin: 0 4px 8px; }
 .window-tools > span, .group-tools > span { flex: 1; }
-.live-tab { display: flex; position: relative; background: var(--tc-surface); border: 1px solid var(--tc-border); border-radius: 8px; margin: 0 0 6px; min-width: 0; }
-.live-tab:hover { border-color: var(--tc-border-strong); }
+.live-tab { display: flex; position: relative; background: var(--tc-surface); border: 1px solid var(--tc-border); border-radius: 8px; margin: 0 0 6px; min-width: 0; transition: border-color .15s, box-shadow .15s; }
+.live-tab:hover { border-color: var(--tc-border-strong); background-image: var(--glow-hover-fill); box-shadow: var(--glow-hover); }
 .live-open { display: flex; gap: 8px; align-items: center; width: 100%; text-align: left; border: 0; background: transparent; color: inherit; padding: 7px 9px; min-width: 0; border-radius: inherit; }
 .live-open > span:nth-child(2) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 1; font-size: 12px; }
 .live-open .favicon { width: 18px; height: 18px; border-radius: 4px; font-size: 9px; }
@@ -168,6 +176,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .live-tools .tool { width: 22px; height: 24px; }
 .live-tab:hover .live-tools, .live-tab:focus-within .live-tools { opacity: 1; }
 .live-active { box-shadow: inset 2px 0 var(--tc-accent); }
+/* .live-tab:hover 优先级更高，需显式保留当前标签页的强调条。 */
+.live-tab.live-active:hover { box-shadow: inset 2px 0 var(--tc-accent), var(--glow-hover); }
 .native-group { border-left: 2px solid var(--group-color); background: color-mix(in srgb, var(--tc-hover) 60%, transparent); border-radius: 0 8px 8px 0; padding: 8px 6px 1px; margin: 0 0 8px; }
 .group-title { margin: 0 3px 2px; font-size: 12px; }
 .group-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--group-color); flex-shrink: 0; }
