@@ -9,7 +9,8 @@ body { margin: 0; color: var(--tc-text); background: var(--tc-board); font-famil
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .45; }
-button:focus-visible, a:focus-visible { outline: 2px solid var(--tc-accent); outline-offset: 2px; }
+/* --tc-glow 未定义的风格为 transparent，以下光晕自动不可见。 */
+button:focus-visible, a:focus-visible { outline: 2px solid var(--tc-accent); outline-offset: 2px; box-shadow: 0 0 0 6px var(--tc-glow); }
 button { -webkit-tap-highlight-color: transparent; }
 .workspace { --sidebar-current: var(--sidebar-width); --rightbar-current: var(--rightbar-width); display: grid; grid-template-columns: var(--sidebar-current) minmax(360px, 1fr) var(--rightbar-current); height: 100vh; overflow: hidden; transition: grid-template-columns .18s ease; }
 .sidebar-rail { --sidebar-current: var(--rail-width); }
@@ -46,7 +47,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .extension-version { color: var(--tc-text-subtle); font-size: 10px; padding: 0 13px 0 27px; white-space: nowrap; }
 .sidebar-rail .sidebar .label, .sidebar-rail .search-trigger kbd, .sidebar-rail .space-item > .tool, .sidebar-rail .local-status, .sidebar-rail .extension-version { display: none; }
 .sidebar-rail .spaces-heading { height: 1px; margin: 12px 6px; background: var(--tc-border); }
-.main-panel { position: relative; min-width: 0; overflow-y: auto; background: var(--tc-board); padding: 28px 32px 40px; }
+/* 光晕挂在滚动容器自身背景上，滚动内容时保持在视口顶部。 */
+.main-panel { position: relative; min-width: 0; overflow-y: auto; background: radial-gradient(ellipse 70% 55% at 70% -15%, var(--tc-glow), transparent 70%), var(--tc-board); padding: 28px 32px 40px; }
 .panel-toggles { position: absolute; top: 12px; right: 12px; }
 .space-header { padding-right: 32px; }
 .space-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
@@ -95,8 +97,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .card-select { cursor: pointer; user-select: none; }
 .card-grid[data-view='card'] .card-select .card-title { margin-right: 24px; }
 .card-select input { position: absolute; top: 14px; right: 14px; width: 16px; height: 16px; }
-.card-select:has(:focus-visible) { outline: 2px solid var(--tc-accent); outline-offset: 2px; }
-.tab-card:has(.card-select input:checked) { border-color: var(--tc-accent); background: var(--tc-selected); }
+.card-select:has(:focus-visible) { outline: 2px solid var(--tc-accent); outline-offset: 2px; box-shadow: 0 0 0 6px var(--tc-glow); }
+.tab-card:has(.card-select input:checked) { border-color: var(--tc-accent); background: var(--tc-selected); box-shadow: 0 0 0 3px var(--tc-glow); }
 .favicon { display: inline-grid; place-items: center; width: 20px; height: 20px; flex-shrink: 0; background: var(--tc-hover); color: var(--tc-text-muted); border-radius: 5px; font-size: 10px; font-weight: 600; }
 .favicon img { width: 16px; height: 16px; object-fit: contain; }
 .card-delete, .card-tools { position: absolute; right: 8px; opacity: 0; pointer-events: none; }

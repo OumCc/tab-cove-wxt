@@ -11,8 +11,10 @@ function cssVariableName(tokenKey: string) { return `--tc-${tokenKey.replace(/[A
  * 同步执行、可重复调用；应在首次渲染前调用一次以避免闪烁。
  */
 export function applyTheme(theme: ThemeDefinition, mode: ResolvedColorMode, root: HTMLElement = document.documentElement) {
-  const { spaceColors, ...colors } = theme[mode];
+  const { spaceColors, glow, ...colors } = theme[mode];
   for (const [key, value] of Object.entries(colors)) root.style.setProperty(cssVariableName(key), value);
+  // glow 可选：必须显式写入 transparent，否则从有光晕的风格切走后旧值会残留在根元素上。
+  root.style.setProperty('--tc-glow', glow ?? 'transparent');
   spaceColors.forEach((color, index) => root.style.setProperty(`--tc-space-${index}`, color));
   root.dataset.theme = theme.id;
   root.dataset.colorMode = mode;

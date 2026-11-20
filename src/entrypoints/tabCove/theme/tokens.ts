@@ -45,6 +45,11 @@ export interface ThemeTokens {
   danger: string;
   /** 叠在 Space 色块上的首字母。 */
   onSpace: string;
+  /**
+   * 可选的环境光，应为带透明度的颜色（如 `rgba(181, 209, 74, 0.12)`）。
+   * 同时用于收藏区顶部的径向光晕和焦点/选中卡片的外发光；未提供时两处均不绘制。
+   */
+  glow?: string;
   /** Space 色块按序循环使用，映射为 `--tc-space-0` … `--tc-space-4`。 */
   spaceColors: readonly [string, string, string, string, string];
 }
