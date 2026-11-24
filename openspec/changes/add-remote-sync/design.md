@@ -301,10 +301,10 @@ export function createSyncEngine(ports: SyncEnginePorts): SyncEngine;
 2. `library.read()`（`STORAGE_READ_FAILED` → `storage-failed`；`INVALID_INPUT`、`UNSUPPORTED_SCHEMA` → `local-unavailable`）。
 3. 有 `base` 时 `provider.pull(record.remoteVersion)`：
    - `absent` → 清除基线，转首次关联；
-   - `not-modified` → R = `base`，丢弃 `pending`；
+   - `not-modified` → R = `base`，不使用 `pending`；本轮成功时清理旧的 `pending`；
    - `ok` → `decodePayload`：`unsupported` → `needs-upgrade`；`invalid` → `remote-invalid`；若 `pending` 存在且 `sameContent(R, pending.content)`，把 `pending` 提升为基线（`base = pending.content`、`remoteVersion = R 的版本`、`localRevision = pending.localRevision`）并立即写入记录。
    `base` 为 `null`（首次关联推送尚未确认）时不带 `If-None-Match` 拉取：拉到的内容与 `pending` 相同就提升，否则转首次关联。
-4. 快速路径：`not-modified` 且 `local.revision === record.localRevision` → 成功，不写回、不推送、不重写基线，只更新状态里的 `lastSuccessAt`。
+4. 快速路径：`not-modified` 且 `local.revision === record.localRevision` → 成功，不写回、不推送，保留已确认基线，只更新状态里的 `lastSuccessAt`。
 5. `L = projectLibrary(local, B)`；`not-modified` 且 `sameContent(L, B)` → 同上成功。
 6. `M = mergeContent(B, L, R)`；`validateContent(M)` 失败 → `merge-invalid`。
 7. 删除保护：除非状态里的删除确认已确认且身份（R 的版本、`local.revision`）相同，否则 `assessDeletions`；超过阈值 → `awaiting-deletion`（记录身份与统计），本轮结束。
@@ -313,7 +313,7 @@ export function createSyncEngine(ports: SyncEnginePorts): SyncEngine;
 10. `needPush` → 先写基线记录 `{ ...record, pending: { content: M, localRevision: 写回后的 revision } }`，再 `push(bytes, R 的版本)`；`conflict` 且 `remoteVersion` 为 `null` → 清除基线转首次关联；`conflict` 带版本 → 下一轮 `pass`。
 11. 一次写入新记录 `{ schema: 1, linkId, base: M, remoteVersion: 新版本或 R 的版本, localRevision, syncedAt: now }`（不含 `pending`）；状态 `idle`，清除失败、`failureCount`、`retryAt` 和删除确认。
 
-3 轮用尽 → `retry-exhausted`（可重试）。任何一步抛出的 `SyncProviderError` 或存储异常都在 `run` 里映射为失败状态，此前未执行的写入不再执行。
+3 轮用尽 → `retry-exhausted`（可重试）。任何一步抛出的 `SyncProviderError` 或存储异常都在 `run` 里映射为失败状态，此前未执行的写入不再执行。PUT 返回 413 或 403 `CLIENT_OUTDATED` 时，只更新失败状态，保留此前的本机写回和 `pending`，已确认的基线不推进（Q-021）。
 
 ### 首次关联
 
@@ -324,9 +324,9 @@ export function createSyncEngine(ports: SyncEnginePorts): SyncEngine;
 3. `localEmpty = countContent(L0).collections === 0`（`L0 = projectLibrary(local, null)`）；`remoteEmpty = !R || 集合数为 0`。
 4. 分支：
    - 本机空且 R 存在（不论 R 是否空）→ **采用云端**：`applySynced(restoreContent(R), local.revision)`（冲突 → 重跑本轮），写基线 `{ base: R, remoteVersion: R 的版本 }`；
-   - 本机不空、云端空，或两边都空且云端不存在 → **推送本机**：M = L0，写 `pending`（`base: null`），`push(bytes, R ? R 的版本 : null)`；`conflict` → 重新执行首次关联；
+   - 本机不空、云端空，或两边都空且云端不存在 → **推送本机**：M = L0，写 `pending`（`base: null`），`push(bytes, R ? R 的版本 : null)`；`conflict` → 重新执行首次关联。云端不存在且本机是 revision 0 的空库时，先按 revision 条件写回，固定只读初始化生成的空间 ID；
    - 两边都有集合：没有 `choice`，或 `choice.remoteVersion` 不等于 R 的版本 → `awaiting-first-link`（记录 R 的版本和两边数量）；否则按选择：`use-remote` 同「采用云端」；`use-local` 同「推送本机」但用 `If-Match: R 的版本`；`merge` → `M = mergeKeepBoth(L0, R)`，校验后写回、写 `pending`、`If-Match` 推送。推送 `conflict` → 丢弃这次选择，重新判断。
-5. 成功后写入完整基线记录，状态 `idle`。首次关联不做删除保护。
+5. 成功后写入完整基线记录，状态 `idle`。首次推送收到明确的 `conflict` 时，清除临时记录后重新判断，即使两侧内容恰好相同也按首次关联规则处理。首次关联不做删除保护。
 
 `connect(request)`：已连接 → 抛 `AppError('INVALID_INPUT', 'Disconnect sync before connecting again.')`；`permissions.contains` 为假 → `{ connected: false, failure: permission-missing }`；用临时连接对象调用 `verify()`；失败 → `permissions.remove` 后返回 `{ connected: false, failure }`；成功 → 生成 `linkId`（和缺失的 `deviceId`），一次写入 `tabCoveSync`（含 `phase: 'syncing'`），清除基线记录，返回 `{ connected: true, status }`，随后在队列里启动一次 `run('manual')`（不等待其完成）。
 

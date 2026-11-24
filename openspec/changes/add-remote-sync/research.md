@@ -140,6 +140,7 @@
 | Q-018 | Documentation defect | DISCOVERED | [CODE] README 第 23、36、82 行与「当前 74 条测试」 | 文档与新能力不符 | 第 4 组更新 README；测试数量在第 12 步发布时更新 | 采纳 |
 | Q-019 | Blocking | ANSWERED | [API] [fractional-indexing v3.4.0](https://github.com/rocicorp/fractional-indexing/blob/v3.4.0/src/index.js#L464-L484) 对 `(null, 'A' + '0'.repeat(25) + '1')` 返回保留的最小整数；[SPEC] 「排序键格式」要求输出合法且小于右界 | 严格照搬会生成随后被本端校验拒绝的键 | 在保留整数后加小数部分 `V` | [USER] 批准 |
 | Q-020 | Blocking | ANSWERED | [SPEC] 原规则只重排右邻项；[INFERENCE] 若 N1、N2、N3 三张卡片同键，在 N1 与 N2 之间插入 Z 时，沿用原键的 N3 会排到 Z 之前 | 投影后的顺序与本机顺序不一致 | 按 design 扩展重排区间到右侧下一个更大的键或列表末尾 | [USER] 批准 |
+| Q-021 | Blocking | ANSWERED | [SPEC] 同步先写回本机、保存 `pending`，再发送 PUT。413 和 403 `CLIENT_OUTDATED` 可能到 PUT 才返回 | 要保留已完成的写回，或为这两类错误改动同步流程 | 保留已经完成的本机写回，失败后不推进已确认基线。预检失败仍在写入前结束 | [USER] 批准 |
 
 ## 决策记录
 
@@ -165,6 +166,7 @@
 | Q-018 | README 第 4 组更新 | [CODE] | tasks 4.x |
 | Q-019 | 向左插入会得到保留的最小整数时，以该整数加 `V` 作为结果 | [USER] 第 7 步边界确认 | `sync-document`「在最小的非保留整数键左侧插入」 |
 | Q-020 | 同键区间内插入时，为插入点右侧连续同键的项重新赋键，其他键沿用 | [USER] 第 7 步边界确认 | `sync-document`「在三个同键项中间插入」 |
+| Q-021 | 预检失败时本机、云端及基线都不写入。PUT 返回 413 或 403 `CLIENT_OUTDATED` 时保留已完成的本机写回与 `pending`，只更新失败状态 | [USER] 第 8 步失败语义确认 | `remote-sync`「远端文档需要升级或不合法」「失败处理」与 design「一轮同步」 |
 
 ## 就绪检查
 
