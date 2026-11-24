@@ -53,19 +53,19 @@
 
 ## 4. 同步界面
 
-- [ ] 4.1 新增 `src/services/syncClient.ts` 与 `src/store/sync.ts`（`createSyncState`、`useSync`），在 `App.tsx` 中监听 `tabCoveSync` 变化刷新 — 验证：`tests/sync-ui-state.test.mjs`：慢响应不覆盖较新的状态；消息失败时记录错误且保留已知状态；覆盖「同步状态的保存与展示」的「多个页面同时打开」Scenario（两个 store 实例收到变化后都更新）。
-- [ ] 4.2 新增 `src/entrypoints/tabCove/components/backupFile.ts`（`downloadLibraryBackup`），`DataTransferDialog` 改用它 — 验证：`tests/library-backup.test.mjs` 通过；预览中「下载备份」下载的文件能被同一解析器读取，内容与改动前一致。
-- [ ] 4.3 在 `tests/preview/runtime.ts` 实现同步替身（6 条 `sync:*` 消息、`browser.permissions` 存根、`?sync=<状态>` 与 `?permission=deny`） — 验证：`pnpm run preview:ui` 下 design「预览替身」列出的每个 `?sync` 取值都能加载，控制台没有报错；替身中只有 `203.0.113.10` 这类文档地址和明显的假 key。
-- [ ] 4.4 在 `App.tsx` 页脚加「同步」入口与状态点，`local-status` 按状态显示摘要 — 验证：预览中覆盖「同步入口与页脚状态」的两个 Scenario：展开与折叠侧栏都能用鼠标和键盘打开面板，Esc 关闭后焦点回到入口；空闲、同步中、需要处理三种页脚文字正确。
-- [ ] 4.5 新增 `SyncDialog.tsx` 的未连接与连接中状态 — 验证：预览中覆盖「一期只提供 Tab Cove 服务端」「服务器地址校验」（界面提示部分）、「access key 的处理」（格式提示不阻止连接）、「在页面里由用户点击申请权限」（`permissions.request` 是点击处理函数里的第一个 `await`；`?permission=deny` 时没有发出 `sync:connect`，面板说明需要授权）、「同步范围与隐私说明」的全部 Scenario。
-- [ ] 4.6 实现同步中、空闲、立即同步、断开确认，以及已连接时地址与 key 只读 — 验证：预览中覆盖「断开」（确认框说明云端数据保留、本机不变）与「更换地址或 key」的 Scenario；「立即同步」在同步中时不可重复点击。
-- [ ] 4.7 实现首次关联三选一（默认合并保留两边，覆盖类二次确认并提供「下载备份」）、删除确认与已暂停 — 验证：预览中覆盖「首次关联的三种选择」与「大规模删除保护」的界面部分：数量显示正确、覆盖类不经确认不会发出 `sync:resolveFirstLink`、确认框内「下载备份」可用、「暂不同步」后显示恢复办法。
-- [ ] 4.8 实现需要升级、需要重新授权（「重新授权」点击时先 `permissions.request`）、凭据无效、账号已停用和各类错误状态 — 验证：预览中覆盖「面板各状态与下一步」的两个 Scenario 和「权限检查与重新授权」的界面部分；错误状态显示 `code`、请求 ID 和预计重试时间。
-- [ ] 4.9 `DataTransferDialog` 在已连接时于导入预览增加一行说明 — 验证：预览中覆盖 `data-portability`「已连接同步时导入」的 Scenario：`?sync=idle` 时显示，`?sync=disconnected` 时不显示。
-- [ ] 4.10 补齐同步相关的全部三语文案 — 验证：`tests/i18n.test.mjs` 通过；在预览中切换到简体和繁體，逐个状态检查没有英文残留（地址、显示名、错误码、请求 ID 除外），覆盖「三语文案」的 Scenario。
-- [ ] 4.11 更新 `README.md`：删去「无云同步」「联网同步不在首版范围」「无账号、云端备份或自动同步」等描述，新增「同步」一节（怎么连接、同步什么与不同步什么、何时同步、断开的后果、权限说明含 `alarms` 与按主机申请的访问权限、按 A01 的隐私说明与删除申请方式） — 验证：`grep -n "无云同步\|联网同步" README.md` 没有过期描述；README 中的地址和 key 只用占位符；`openspec/specs` 的规范文字在归档时由本变更的 delta 更新（第 12 步）。
-- [ ] 4.12 真机走通一轮 — 验证：服务端用本机开发环境（或线上环境）与一次性测试 key，在 Chrome 中依次完成：连接（权限弹窗只列出所填主机）→ 首次推送 → 修改后自动同步，服务端 `library:history` 出现新版本 → 已连接时下载备份，文件中搜不到地址、key 和 deviceId（`data-portability`「备份不含同步配置」）→ 断开后 `chrome.permissions.getAll()` 不再含该主机、没有同步请求。
-- [ ] 4.13 第 4 组验收 — 验证：`pnpm run test`、`pnpm run compile`、`pnpm run build` 通过；预览截图覆盖未连接、连接中、首次关联选择、同步中、成功、删除确认、已暂停、需要升级、需要重新授权、凭据无效、账号已停用、断网、服务端错误、请求过于频繁、资料库过大、远端文档不合法，以及工作台无空间的空状态（`sync-merge`「合并结果可以没有空间」的界面部分）；侧栏折叠时入口可用，键盘能完成全部操作。
+- [x] 4.1 新增 `src/services/syncClient.ts` 与 `src/store/sync.ts`（`createSyncState`、`useSync`），在 `App.tsx` 中监听 `tabCoveSync` 变化刷新 — 验证：`tests/sync-ui-state.test.mjs`：慢响应不覆盖较新的状态；消息失败时记录错误且保留已知状态；覆盖「同步状态的保存与展示」的「多个页面同时打开」Scenario（两个 store 实例收到变化后都更新）。
+- [x] 4.2 新增 `src/entrypoints/tabCove/components/backupFile.ts`（`downloadLibraryBackup`），`DataTransferDialog` 改用它 — 验证：`tests/library-backup.test.mjs` 通过；预览中「下载备份」下载的文件能被同一解析器读取，内容与改动前一致。
+- [x] 4.3 在 `tests/preview/runtime.ts` 实现同步替身（6 条 `sync:*` 消息、`browser.permissions` 存根、`?sync=<状态>` 与 `?permission=deny`） — 验证：`pnpm run preview:ui` 下 design「预览替身」列出的每个 `?sync` 取值都能加载，控制台没有报错；替身中只有 `203.0.113.10` 这类文档地址和明显的假 key。
+- [x] 4.4 在 `App.tsx` 页脚加「同步」入口与状态点，`local-status` 按状态显示摘要 — 验证：预览中覆盖「同步入口与页脚状态」的两个 Scenario：展开与折叠侧栏都能用鼠标和键盘打开面板，Esc 关闭后焦点回到入口；空闲、同步中、需要处理三种页脚文字正确。
+- [x] 4.5 新增 `SyncDialog.tsx` 的未连接与连接中状态 — 验证：预览中覆盖「一期只提供 Tab Cove 服务端」「服务器地址校验」（界面提示部分）、「access key 的处理」（格式提示不阻止连接）、「在页面里由用户点击申请权限」（`permissions.request` 是点击处理函数里的第一个 `await`；`?permission=deny` 时没有发出 `sync:connect`，面板说明需要授权）、「同步范围与隐私说明」的全部 Scenario。
+- [x] 4.6 实现同步中、空闲、立即同步、断开确认，以及已连接时地址与 key 只读 — 验证：预览中覆盖「断开」（确认框说明云端数据保留、本机不变）与「更换地址或 key」的 Scenario；「立即同步」在同步中时不可重复点击。
+- [x] 4.7 实现首次关联三选一（默认合并保留两边，覆盖类二次确认并提供「下载备份」）、删除确认与已暂停 — 验证：预览中覆盖「首次关联的三种选择」与「大规模删除保护」的界面部分：数量显示正确、覆盖类不经确认不会发出 `sync:resolveFirstLink`、确认框内「下载备份」可用、「暂不同步」后显示恢复办法。
+- [x] 4.8 实现需要升级、需要重新授权（「重新授权」点击时先 `permissions.request`）、凭据无效、账号已停用和各类错误状态 — 验证：预览中覆盖「面板各状态与下一步」的两个 Scenario 和「权限检查与重新授权」的界面部分；错误状态显示 `code`、请求 ID 和预计重试时间。
+- [x] 4.9 `DataTransferDialog` 在已连接时于导入预览增加一行说明 — 验证：预览中覆盖 `data-portability`「已连接同步时导入」的 Scenario：`?sync=idle` 时显示，`?sync=disconnected` 时不显示。
+- [x] 4.10 补齐同步相关的全部三语文案 — 验证：`tests/i18n.test.mjs` 通过；在预览中切换到简体和繁體，逐个状态检查没有英文残留（地址、显示名、错误码、请求 ID 除外），覆盖「三语文案」的 Scenario。
+- [x] 4.11 更新 `README.md`：删去「无云同步」「联网同步不在首版范围」「无账号、云端备份或自动同步」等描述，新增「同步」一节（怎么连接、同步什么与不同步什么、何时同步、断开的后果、权限说明含 `alarms` 与按主机申请的访问权限、按 A01 的隐私说明与删除申请方式） — 验证：`grep -n "无云同步\|联网同步" README.md` 没有过期描述；README 中的地址和 key 只用占位符；`openspec/specs` 的规范文字在归档时由本变更的 delta 更新（第 12 步）。
+- [x] 4.12 真机走通一轮 — 验证：服务端用本机开发环境（或线上环境）与一次性测试 key，在 Chrome 中依次完成：连接（权限弹窗只列出所填主机）→ 首次推送 → 修改后自动同步，服务端 `library:history` 出现新版本 → 已连接时下载备份，文件中搜不到地址、key 和 deviceId（`data-portability`「备份不含同步配置」）→ 断开后 `chrome.permissions.getAll()` 不再含该主机、没有同步请求。
+- [x] 4.13 第 4 组验收 — 验证：`pnpm run test`、`pnpm run compile`、`pnpm run build` 通过；预览截图覆盖未连接、连接中、首次关联选择、同步中、成功、删除确认、已暂停、需要升级、需要重新授权、凭据无效、账号已停用、断网、服务端错误、请求过于频繁、资料库过大、远端文档不合法，以及工作台无空间的空状态（`sync-merge`「合并结果可以没有空间」的界面部分）；侧栏折叠时入口可用，键盘能完成全部操作。
 
 ## 5. 端到端验证
 

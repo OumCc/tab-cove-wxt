@@ -1,16 +1,10 @@
 /** 工作台命令客户端；不重试有副作用请求，连接中断时提示重新核对实际结果。 */
 import { getLocale } from '../i18n/index.ts';
 import { sendMessage } from '../types/messaging.ts';
-import { AppError } from './libraryModel.ts';
+import { unwrap } from './messageResult.ts';
 import type { ImportBackupRequest } from '../types/backup.ts';
-import type { Result, LibraryCommand } from '../types/core.ts';
+import type { LibraryCommand } from '../types/core.ts';
 import type { BrowserOperation, TabSource } from '../types/browser.ts';
-async function unwrap<T>(pending: Promise<Result<T>>): Promise<T> {
-  let result: Result<T>;
-  try { result = await pending; } catch { throw new Error('The connection was interrupted. Refresh to check the result before trying again.'); }
-  if (!result.ok) throw new AppError(result.code, result.message);
-  return result.value;
-}
 /** 从后台读取经过校验的本地资料库；备份预览可关闭首次读取时的初始化写入。 */
 export const getLibrary = (options?: { readOnly?: boolean }) => unwrap(sendMessage('library:get', options));
 /** 提交一次本地修改；成功响应才代表已持久化。 */
