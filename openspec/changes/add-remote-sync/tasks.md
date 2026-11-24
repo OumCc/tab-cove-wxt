@@ -10,19 +10,19 @@
 
 ## 1. 同步内核
 
-- [ ] 1.1 新增 `src/services/sync/types.ts`（`SyncContent` 等类型与 `SYNC_FORMAT`、`SYNC_FORMAT_VERSION`、`SYNC_ENC_NONE`、`MAX_DECODED_BYTES`）和 `src/services/sync/json.ts`（`jsonEqual`） — 验证：`pnpm run compile` 通过；`tests/sync-document.test.mjs` 中 `jsonEqual` 对键顺序不同的对象、值为 `undefined` 的属性与缺失属性、数组顺序不同、嵌套对象给出预期结果。
-- [ ] 1.2 新增 `src/services/sync/orderKey.ts`（`isValidOrderKey`、`keyBetween`、`keysBetween`） — 验证：`tests/sync-order-key.test.mjs` 覆盖 `sync-document`「排序键格式」的全部 Scenario；`keysBetween(a, b, n)` 在 n 为 1–50 时结果严格递增且都在 (a, b) 内；`a >= b` 或传入非法键时抛 `RangeError`。
-- [ ] 1.3 新增 `src/services/sync/document.ts`（`normalizeContent`、`toWire`、`createDocument`、`sameContent`、`sameLibraryContent`） — 验证：`tests/sync-document.test.mjs` 覆盖「同步文档信封」「同步内容与范围」「写入者信息与内容比较」的全部 Scenario；`toWire` 输出中已知字段不会被 `extra` 覆盖。
-- [ ] 1.4 新增 `src/services/sync/projection.ts`（`projectLibrary` 的最长递增子序列沿用键与同键右侧重排，`restoreContent`） — 验证：覆盖「投影」「排序键的沿用与生成」「相邻排序键相同时仍可插入」「还原」「未知字段随同步基线携带」的全部 Scenario；含多空间、空集合、组颜色有无、重复网址、非默认行为偏好的资料库投影后再还原完全一致；同一输入两次投影结果相同；单个集合 5000 张卡片打乱顺序后投影在 1 秒内完成。
-- [ ] 1.5 新增 `src/services/sync/validation.ts`（`parseRemoteDocument`、`validateContent`、`SyncContentError`） — 验证：覆盖「远端文档需要升级」「远端文档不合法」的全部 Scenario，返回 `unsupported` 或 `invalid` 及原因；带各处未知字段的文档经 `parseRemoteDocument` 再 `toWire` 后未知字段完整保留。
-- [ ] 1.6 新增 `src/services/sync/codec.ts`（`encodeDocument`、`decodePayload`） — 验证：覆盖「编码与解码」的全部 Scenario；截断的 gzip、非 UTF-8 内容、非 JSON 文本都返回 `invalid`；解压超限的用例在读到上限后停止。
-- [ ] 1.7 新增 `src/services/sync/merge.ts` 的 `mergeContent`：存在性判断、逐字段合并、位置整体合并、新增与同 ID 新增、删除与级联删除 — 验证：`tests/sync-merge.test.mjs` 覆盖 `sync-merge`「逐字段三方合并」「位置作为一个字段」「新增保留」「删除胜出」的全部 Scenario，即方案基线第 3.4 节合并表的每一行。
-- [ ] 1.8 在 `mergeContent` 中实现删除方位置（Q-001）与逐级复活 — 验证：覆盖「被删除容器里原有子项的位置」「复活容器」「跨空间移动」的全部 Scenario，包括「一侧合并集合、另一侧往被合并的集合新增」与「合并集合与另一侧调序和新增」。
-- [ ] 1.9 在 `mergeContent` 中完成偏好与未知顶层键合并、规范排序，并用 `validateContent` 兜底 — 验证：覆盖「排序确定」（用投影 + 合并模拟两台设备同位置并发插入、再在两张同键卡片之间插入）、「合并结果可以没有空间」（M 没有空间，`restoreContent` 得到空的 `spaces`，`validateLibrary` 通过）、「未知字段参与合并」「合并结果校验」的全部 Scenario。
-- [ ] 1.10 新增 `mergeKeepBoth`（Q-002） — 验证：覆盖「合并保留两边」的全部 Scenario；结果通过 `validateContent`。
-- [ ] 1.11 新增 `src/services/sync/deletionGuard.ts`（`assessDeletions`、`exceedsDeletionThreshold`、`countContent`） — 验证：阈值用例：（199，1000）不触发、（200，1000）触发、（49，60）不触发、（50，100）触发、（50，101）不触发、（60，100）触发、（20，100）不触发；删除集合连带的卡片计入；流入按 L、流出按 R 的卡片总数计算；只有空间没有集合时集合数为 0。
-- [ ] 1.12 新增 `tests/sync-convergence.test.mjs`：固定种子的随机双设备并发修改（新增、编辑、移动、跨空间移动、删除、合并集合、行为偏好），模拟「甲先」「乙先」两种同步顺序 — 验证：覆盖 `sync-merge`「收敛」的两个 Scenario，至少 300 组；失败时输出种子和组号便于复现。
-- [ ] 1.13 第 1 组验收 — 验证：对 `types.ts`、`json.ts`、`orderKey.ts`、`document.ts`、`projection.ts`、`validation.ts`、`codec.ts`、`merge.ts`、`deletionGuard.ts` 运行 `grep -nE "wxt|browser\.|chrome\.|fetch\(|indexedDB|storage\."` 没有匹配；`pnpm run test`、`pnpm run compile`、`pnpm run build` 通过；`package.json`、`pnpm-lock.yaml`、`wxt.config.ts` 没有改动；汇报测试数量和覆盖的 Scenario 清单。
+- [x] 1.1 新增 `src/services/sync/types.ts`（`SyncContent` 等类型与 `SYNC_FORMAT`、`SYNC_FORMAT_VERSION`、`SYNC_ENC_NONE`、`MAX_DECODED_BYTES`）和 `src/services/sync/json.ts`（`jsonEqual`） — 验证：`pnpm run compile` 通过；`tests/sync-document.test.mjs` 中 `jsonEqual` 对键顺序不同的对象、值为 `undefined` 的属性与缺失属性、数组顺序不同、嵌套对象给出预期结果。
+- [x] 1.2 新增 `src/services/sync/orderKey.ts`（`isValidOrderKey`、`keyBetween`、`keysBetween`） — 验证：`tests/sync-order-key.test.mjs` 覆盖 `sync-document`「排序键格式」的全部 Scenario；`keysBetween(a, b, n)` 在 n 为 1–50 时结果严格递增且都在 (a, b) 内；`a >= b` 或传入非法键时抛 `RangeError`。
+- [x] 1.3 新增 `src/services/sync/document.ts`（`normalizeContent`、`toWire`、`createDocument`、`sameContent`、`sameLibraryContent`） — 验证：`tests/sync-document.test.mjs` 覆盖「同步文档信封」「同步内容与范围」「写入者信息与内容比较」的全部 Scenario；`toWire` 输出中已知字段不会被 `extra` 覆盖。
+- [x] 1.4 新增 `src/services/sync/projection.ts`（`projectLibrary` 的最长递增子序列沿用键与同键右侧重排，`restoreContent`） — 验证：覆盖「投影」「排序键的沿用与生成」「相邻排序键相同时仍可插入」「还原」「未知字段随同步基线携带」的全部 Scenario；含多空间、空集合、组颜色有无、重复网址、非默认行为偏好的资料库投影后再还原完全一致；同一输入两次投影结果相同；单个集合 5000 张卡片打乱顺序后投影在 1 秒内完成。
+- [x] 1.5 新增 `src/services/sync/validation.ts`（`parseRemoteDocument`、`validateContent`、`SyncContentError`） — 验证：覆盖「远端文档需要升级」「远端文档不合法」的全部 Scenario，返回 `unsupported` 或 `invalid` 及原因；带各处未知字段的文档经 `parseRemoteDocument` 再 `toWire` 后未知字段完整保留。
+- [x] 1.6 新增 `src/services/sync/codec.ts`（`encodeDocument`、`decodePayload`） — 验证：覆盖「编码与解码」的全部 Scenario；截断的 gzip、非 UTF-8 内容、非 JSON 文本都返回 `invalid`；解压超限的用例在读到上限后停止。
+- [x] 1.7 新增 `src/services/sync/merge.ts` 的 `mergeContent`：存在性判断、逐字段合并、位置整体合并、新增与同 ID 新增、删除与级联删除 — 验证：`tests/sync-merge.test.mjs` 覆盖 `sync-merge`「逐字段三方合并」「位置作为一个字段」「新增保留」「删除胜出」的全部 Scenario，即方案基线第 3.4 节合并表的每一行。
+- [x] 1.8 在 `mergeContent` 中实现删除方位置（Q-001）与逐级复活 — 验证：覆盖「被删除容器里原有子项的位置」「复活容器」「跨空间移动」的全部 Scenario，包括「一侧合并集合、另一侧往被合并的集合新增」与「合并集合与另一侧调序和新增」。
+- [x] 1.9 在 `mergeContent` 中完成偏好与未知顶层键合并、规范排序，并用 `validateContent` 兜底 — 验证：覆盖「排序确定」（用投影 + 合并模拟两台设备同位置并发插入、再在两张同键卡片之间插入）、「合并结果可以没有空间」（M 没有空间，`restoreContent` 得到空的 `spaces`，`validateLibrary` 通过）、「未知字段参与合并」「合并结果校验」的全部 Scenario。
+- [x] 1.10 新增 `mergeKeepBoth`（Q-002） — 验证：覆盖「合并保留两边」的全部 Scenario；结果通过 `validateContent`。
+- [x] 1.11 新增 `src/services/sync/deletionGuard.ts`（`assessDeletions`、`exceedsDeletionThreshold`、`countContent`） — 验证：阈值用例：（199，1000）不触发、（200，1000）触发、（49，60）不触发、（50，100）触发、（50，101）不触发、（60，100）触发、（20，100）不触发；删除集合连带的卡片计入；流入按 L、流出按 R 的卡片总数计算；只有空间没有集合时集合数为 0。
+- [x] 1.12 新增 `tests/sync-convergence.test.mjs`：固定种子的随机双设备并发修改（新增、编辑、移动、跨空间移动、删除、合并集合、行为偏好），模拟「甲先」「乙先」两种同步顺序 — 验证：覆盖 `sync-merge`「收敛」的两个 Scenario，至少 300 组；失败时输出种子和组号便于复现。
+- [x] 1.13 第 1 组验收 — 验证：对 `types.ts`、`json.ts`、`orderKey.ts`、`document.ts`、`projection.ts`、`validation.ts`、`codec.ts`、`merge.ts`、`deletionGuard.ts` 运行 `grep -nE "wxt|browser\.|chrome\.|fetch\(|indexedDB|storage\."` 没有匹配；`pnpm run test`、`pnpm run compile`、`pnpm run build` 通过；`package.json`、`pnpm-lock.yaml`、`wxt.config.ts` 没有改动；汇报测试数量和覆盖的 Scenario 清单。
 
 ## 2. 同步引擎
 

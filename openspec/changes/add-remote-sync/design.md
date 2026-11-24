@@ -11,7 +11,7 @@
 
 ## 背景与约束
 
-- [USER] 决策 A01–A16、B01–B13、ADR 0001–0003、research Q-001 至 Q-018 已定，本文只决定实现方式。
+- [USER] 决策 A01–A16、B01–B13、ADR 0001–0003、research Q-001 至 Q-020 已定，本文只决定实现方式。
 - [API] 协议以 `../tab-cove-server/openspec/changes/add-sync-api/design.md`「协议速查」和 `specs/sync-api/spec.md` 为准；本文的请求映射只是对它的引用和落地。
 - [CODE] 测试在 Node 24.12 下直接导入 `.ts`（类型剥离），新代码只能用可擦除的 TS 语法：不用 `enum`、`namespace`、参数属性。
 - [CODE] background 的监听器必须在 `defineBackground` 回调里同步注册（`src/entrypoints/background/index.ts`），新增的 `alarms.onAlarm`、`runtime.onStartup`、`runtime.onInstalled` 同样如此。
@@ -153,6 +153,7 @@ export const MAX_DECODED_BYTES = 64 * 1024 * 1024;
 - 键 = 整数部分 + 小数部分。整数部分的首字符决定长度：`a`–`z` 表示非负整数，长度为 `首字符 - 'a' + 2`；`A`–`Z` 表示负整数，长度为 `'Z' - 首字符 + 2`。`A` 后接 26 个 `0` 的最小整数保留不用。小数部分可为空，非空时不能以 `0` 结尾。
 - `isValidOrderKey(key)`：非空字符串，只含数字表字符，整数部分长度与首字符相符，不是保留的最小整数，小数部分不以 `0` 结尾。
 - `keyBetween(a, b)`：`a`、`b` 可为 `null`（表示开区间端点），要求都有效且 `a < b`，否则抛 `RangeError`。参考输出：`(null,null)→a0`，`(a0,null)→a1`，`(a0,a1)→a0V`，`(null,a0)→Zz`。
+- Q-019 规定当左界为 `null`、右界为 `A` 后接 25 个 `0` 和一个 `1` 时，系统返回保留整数附加小数部分 `V`，保持严格小于右界。参考实现对该右界减一会得到无效的保留值。其他有效输入保持参考算法的有效输出。
 - `keysBetween(a, b, n)`：按参考实现的 `generateNKeysBetween`（一端为空时连续生成，两端都有时取中点后递归二分），返回严格递增的 `n` 个键。
 
 ### 投影
@@ -162,7 +163,7 @@ export const MAX_DECODED_BYTES = 64 * 1024 * 1024;
 1. 取同步基线中同一父级的同类子项，按（`order`，`id`）排序，得到 `id → 名次`。
 2. 按本机顺序取出在基线同一父级中存在的子项的名次序列。ID 唯一，所以最长公共子序列等于该序列的最长递增子序列；用 O(n log n) 的耐心排序法求出，前驱数组回溯，结果确定。
 3. 子序列中的项沿用基线排序键，称为锚点。相邻两个锚点之间（或列表首尾）连续的非锚点项组成一段，用 `keysBetween(左锚点键或 null, 右锚点键或 null, 段长)` 依次赋键。
-4. 若左右锚点的键相等（并发插入留下的同键），把右锚点降为非锚点并入这一段，右界改为下一个锚点，重复直到右界严格大于左界或为 `null`。
+4. 若左右锚点的键相等（并发插入留下的同键），把右锚点降为非锚点并入这一段，右界改为下一个锚点，重复直到右界严格大于左界或为 `null`。因此插入点右侧连续同键的锚点随新项一起重新赋键，其余锚点沿用原键（Q-020）。
 5. 每个实体的 `extra` 取基线中同一 `id`、同一类别实体的 `extra`（不论父级），基线中没有则为 `{}`；`preferences.extra`、`dataExtra`、`envelopeExtra` 取自基线，没有基线时为 `{}`。
 
 同一 `library` 与 `base` 两次投影结果完全相同。
