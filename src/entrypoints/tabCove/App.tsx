@@ -11,7 +11,7 @@ import { useUiPreferences } from '../../store/uiPreferences.ts';
 import { browserOperation, getSavePreview } from '../../services/core.ts';
 import { findCollection, GROUP_COLORS } from '../../services/libraryModel.ts';
 import { LIBRARY_KEY } from '../../utils/storage/index.ts';
-import { onMessage } from '../../types/messaging.ts';
+import { onMessage, sendMessage } from '../../types/messaging.ts';
 import type { Collection, GroupColor, LibraryCommand, SavedTab, SaveTarget } from '../../types/core.ts';
 import type { BrowserOperation, OpenTarget, OperationReport, TabSource } from '../../types/browser.ts';
 import { Board, type BoardActions } from './components/Board';
@@ -50,9 +50,18 @@ function Workspace() {
     const stop = onMessage('browser:changed', () => { void useWorkspace.getState().loadBrowser(); });
     const storageChanged = (changes: Record<string, unknown>, area: string) => { if (area === 'local' && LIBRARY_KEY in changes) void useWorkspace.getState().loadLibrary(); };
     browser.storage.onChanged.addListener(storageChanged);
-    const refresh = () => { if (!document.hidden) { void useWorkspace.getState().loadLibrary(); void useWorkspace.getState().loadBrowser(); } };
+    const syncWhenVisible = () => {
+      void sendMessage('sync:run', { reason: 'workspace-visible' }).catch(() => undefined);
+    };
+    const refresh = () => {
+      if (document.hidden) return;
+      void useWorkspace.getState().loadLibrary();
+      void useWorkspace.getState().loadBrowser();
+      syncWhenVisible();
+    };
     document.addEventListener('visibilitychange', refresh);
     void state.loadLibrary(); void state.loadBrowser();
+    syncWhenVisible();
     void browser.windows.getCurrent().then(w => setCurrentWindowId(w.id)).catch(error => notifications.show({ closeButtonProps: { 'aria-label': t('Close') }, color: 'red', message: errorMessage(error) }));
     return () => { stop(); browser.storage.onChanged.removeListener(storageChanged); document.removeEventListener('visibilitychange', refresh); };
   }, []);

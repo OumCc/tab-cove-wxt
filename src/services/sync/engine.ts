@@ -46,6 +46,8 @@ export interface SyncEnginePorts {
   clock: Clock;
   permissions: HostPermissionPort;
   createId(): string;
+  /** 供平台跟踪每个出队的同步，包括引擎内部的补跑。 */
+  observeRun?(outcome: Promise<SyncRunOutcome>): void;
 }
 
 /** 区分手动操作、扩展升级和需要按状态门控的自动触发。 */
@@ -66,6 +68,9 @@ export interface SyncEngine {
   /** 当前操作完成后清除连接、基线及授权，保留本机资料库。 */
   disconnect(): Promise<SyncStatusView>;
 }
+
+/** 区分真正完成同步与门控跳过，后者保留本机改动的兜底调度。 */
+export interface SyncRunOutcome { status: SyncStatusView; succeeded: boolean }
 
 type ConfirmedBaseline = Extract<SyncBaselineRecord, { base: SyncContent }>;
 type ConnectedSettings = TabCoveSyncRecord & { connection: SyncConnection };
@@ -150,7 +155,7 @@ async function decodeRemote(payload: Uint8Array): Promise<SyncContent> {
 }
 
 /** 创建一个同步队列。端口故障以结构化状态返回，冲突最多在同一次触发内执行三轮。 */
-export function createSyncEngine({ createProvider, library, settings, baseline, clock, permissions, createId }: SyncEnginePorts): SyncEngine {
+export function createSyncEngine({ createProvider, library, settings, baseline, clock, permissions, createId, observeRun }: SyncEnginePorts): SyncEngine {
   let queue: Promise<unknown> = Promise.resolve();
   let active: Promise<SyncStatusView> | undefined;
   let scheduled: { trigger: SyncTrigger; result: Promise<SyncStatusView> } | undefined;
@@ -332,25 +337,29 @@ export function createSyncEngine({ createProvider, library, settings, baseline, 
     return mergePass(current, provider, record, local, remote, pulled.version, false);
   }
 
-  async function attempt(trigger: SyncTrigger, resolution?: SyncFirstLinkChoice | SyncDeletionDecision): Promise<SyncStatusView> {
+  async function attempt(trigger: SyncTrigger, resolution?: SyncFirstLinkChoice | SyncDeletionDecision): Promise<SyncRunOutcome> {
     let current: ConnectedSettings | undefined;
     try {
       const parsed = parseSettingsRecord(await settings.load());
-      if (parsed.kind !== 'valid' || !parsed.record.connection) return { phase: 'disconnected' };
+      if (parsed.kind !== 'valid' || !parsed.record.connection) {
+        return { status: { phase: 'disconnected' }, succeeded: false };
+      }
       const { connection } = parsed.record;
       current = { ...parsed.record, connection };
       const before = current.status;
       const now = clock.now();
       const gating = before.phase === 'syncing' ? { ...before, phase: 'idle' as const } : before;
-      if (!canAutoRun(gating, trigger, now)) return statusView(before, connection);
+      if (!canAutoRun(gating, trigger, now)) return { status: statusView(before, connection), succeeded: false };
       if (trigger === 'workspace-visible' && before.lastAttemptAt && now - Date.parse(before.lastAttemptAt) < 15_000) {
-        return statusView(before, connection);
+        return { status: statusView(before, connection), succeeded: false };
       }
 
       let deletion = before.deletion;
       if (resolution && 'decision' in resolution && before.phase === 'awaiting-deletion'
         && deletion?.remoteVersion === resolution.remoteVersion && deletion.localRevision === resolution.localRevision) {
-        if (resolution.decision === 'pause') return await saveStatus(current, { ...before, phase: 'paused' });
+        if (resolution.decision === 'pause') {
+          return { status: await saveStatus(current, { ...before, phase: 'paused' }), succeeded: false };
+        }
         if (resolution.decision === 'continue') deletion = { ...deletion, confirmed: true };
       }
       if (!await permissions.contains(hostPermissionPattern(connection.serverOrigin))) throw new AttemptError('permission-missing');
@@ -366,19 +375,23 @@ export function createSyncEngine({ createProvider, library, settings, baseline, 
         if (result === 'recheck-first-link') choice = undefined;
         if (typeof result !== 'string') {
           const { lastSuccessAt } = before;
-          return await saveStatus(current, { ...(lastSuccessAt && { lastSuccessAt }), ...result, lastAttemptAt });
+          const status = await saveStatus(current, { ...(lastSuccessAt && { lastSuccessAt }), ...result, lastAttemptAt });
+          return { status, succeeded: result.phase === 'idle' };
         }
       }
       throw new AttemptError('retry-exhausted');
     } catch (error) {
-      return recordFailure(current, error);
+      return { status: await recordFailure(current, error), succeeded: false };
     }
   }
 
   async function runQueued(trigger: SyncTrigger, resolution?: SyncFirstLinkChoice | SyncDeletionDecision): Promise<SyncStatusView> {
     const result = attempt(trigger, resolution);
-    active = result;
-    try { return await result; } finally {
+    active = result.then(({ status }) => status);
+    try {
+      try { observeRun?.(result); } catch { /* 调度故障不改变本次同步结果。 */ }
+      return await active;
+    } finally {
       active = undefined;
       const next = followUp;
       followUp = undefined;
