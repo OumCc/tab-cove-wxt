@@ -3,14 +3,16 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useI18n, t, count, errorMessage } from '../../i18n/index.ts';
 import { Alert, Button, MantineProvider, Menu } from '@mantine/core';
 import { Notifications, notifications } from '@mantine/notifications';
-import { IconArrowDown, IconArrowUp, IconDatabase, IconEdit, IconFolder, IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand, IconLayoutSidebarRight, IconMinus, IconPlus, IconSearch, IconSettings, IconTrash } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowUp, IconCloud, IconDatabase, IconEdit, IconFolder, IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand, IconLayoutSidebarRight, IconMinus, IconPlus, IconSearch, IconSettings, IconTrash } from '@tabler/icons-react';
 import { browser } from 'wxt/browser';
 import { version } from '../../../package.json';
 import { useWorkspace } from '../../store/workspace.ts';
+import { useSync } from '../../store/sync.ts';
 import { useUiPreferences } from '../../store/uiPreferences.ts';
 import { browserOperation, getSavePreview } from '../../services/core.ts';
+import { requestSync } from '../../services/syncClient.ts';
 import { findCollection, GROUP_COLORS } from '../../services/libraryModel.ts';
-import { LIBRARY_KEY } from '../../utils/storage/index.ts';
+import { LIBRARY_KEY, SYNC_KEY } from '../../utils/storage/index.ts';
 import { onMessage } from '../../types/messaging.ts';
 import type { Collection, GroupColor, LibraryCommand, SavedTab, SaveTarget } from '../../types/core.ts';
 import type { BrowserOperation, OpenTarget, OperationReport, TabSource } from '../../types/browser.ts';
@@ -18,6 +20,7 @@ import { Board, type BoardActions } from './components/Board';
 import { OpenTabs } from './components/OpenTabs';
 import { ChoiceDialog, EditorDialog, type EditorConfig } from './components/Dialogs';
 import { DataTransferDialog } from './components/DataTransferDialog';
+import { SyncDialog } from './components/SyncDialog';
 import { Search, type SearchResult } from './components/Search';
 import { DropZone, MoreMenu, Tool, groupColorLabel, type DragItem } from './components/ui';
 import { LanguageMenu } from './components/LanguageMenu';
@@ -30,13 +33,16 @@ import '@mantine/notifications/styles.css';
 interface ChoiceConfig { key: number; title: string; description: string; left: string; right: string; rightDisabled?: boolean; onChoose(right: boolean, remember: boolean): Promise<void> }
 
 function Workspace() {
-  useI18n();
+  const { locale } = useI18n();
   const state = useWorkspace();
   const { library, snapshot, spaceId } = state;
   const spaceIndex = library?.spaces.findIndex(s => s.id === spaceId) ?? -1; const space = library?.spaces[spaceIndex];
   const [editor, setEditor] = useState<EditorConfig>(); const [choice, setChoice] = useState<ChoiceConfig>();
   const [dataTransferOpen, setDataTransferOpen] = useState(false);
   const dataTransferTrigger = useRef<HTMLButtonElement>(null);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const syncTrigger = useRef<HTMLButtonElement>(null);
+  const syncStatus = useSync(s => s.status);
   const [search, setSearch] = useState(false); const [collapsed, setCollapsed] = useState(new Set<string>());
   const [drag, setDrag] = useState<DragItem>(); const [report, setReport] = useState<OperationReport>();
   const [working, setWorking] = useState(false); const [currentWindowId, setCurrentWindowId] = useState<number>();
@@ -45,14 +51,35 @@ function Workspace() {
   const operationLock = useRef(false); const dialogId = useRef(0); const dragRef = useRef<DragItem | undefined>(undefined);
   const scrollFrame = useRef<number | undefined>(undefined); const scrollTarget = useRef<{ element: HTMLElement; speed: number } | undefined>(undefined);
   const busy = working || state.pending;
+  const syncTone = !syncStatus?.connection ? undefined : syncStatus.phase === 'idle' ? 'success' : syncStatus.phase === 'syncing' ? 'active' : 'attention';
+  const localStatus = !syncTone ? t('Saved on this device')
+    : syncTone === 'active' ? t('Syncing…')
+    : syncTone === 'success' && syncStatus?.lastSuccessAt ? t('Synced {time}', {
+      time: new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(syncStatus.lastSuccessAt)),
+    }) : syncTone === 'success' ? t('Sync is connected.') : t('Sync needs attention');
 
   useEffect(() => {
     const stop = onMessage('browser:changed', () => { void useWorkspace.getState().loadBrowser(); });
-    const storageChanged = (changes: Record<string, unknown>, area: string) => { if (area === 'local' && LIBRARY_KEY in changes) void useWorkspace.getState().loadLibrary(); };
+    const storageChanged = (changes: Record<string, unknown>, area: string) => {
+      if (area !== 'local') return;
+      if (LIBRARY_KEY in changes) void useWorkspace.getState().loadLibrary();
+      if (SYNC_KEY in changes) void useSync.getState().load();
+    };
     browser.storage.onChanged.addListener(storageChanged);
-    const refresh = () => { if (!document.hidden) { void useWorkspace.getState().loadLibrary(); void useWorkspace.getState().loadBrowser(); } };
+    const syncWhenVisible = () => {
+      void requestSync('workspace-visible').catch(() => undefined);
+    };
+    const refresh = () => {
+      if (document.hidden) return;
+      void useWorkspace.getState().loadLibrary();
+      void useWorkspace.getState().loadBrowser();
+      void useSync.getState().load();
+      syncWhenVisible();
+    };
     document.addEventListener('visibilitychange', refresh);
     void state.loadLibrary(); void state.loadBrowser();
+    void useSync.getState().load();
+    syncWhenVisible();
     void browser.windows.getCurrent().then(w => setCurrentWindowId(w.id)).catch(error => notifications.show({ closeButtonProps: { 'aria-label': t('Close') }, color: 'red', message: errorMessage(error) }));
     return () => { stop(); browser.storage.onChanged.removeListener(storageChanged); document.removeEventListener('visibilitychange', refresh); };
   }, []);
@@ -61,13 +88,13 @@ function Workspace() {
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
       if (event.key === 'Escape') clearDrag();
-      if (event.isComposing || editor || choice || search || dataTransferOpen) return;
+      if (event.isComposing || editor || choice || search || dataTransferOpen || syncOpen) return;
       const input = event.target instanceof HTMLElement && (event.target.matches('input,textarea,select') || event.target.isContentEditable);
       if ((!input && event.key === '/') || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k')) { event.preventDefault(); if (library) setSearch(true); }
     };
     window.addEventListener('keydown', keys); window.addEventListener('dragend', clearDrag);
     return () => { window.removeEventListener('keydown', keys); window.removeEventListener('dragend', clearDrag); };
-  }, [editor, choice, search, library, dataTransferOpen]);
+  }, [editor, choice, search, library, dataTransferOpen, syncOpen]);
   useEffect(() => () => clearDrag(), []);
 
   function run(task: () => Promise<unknown>) { void task().catch(error => notifications.show({ closeButtonProps: { 'aria-label': t('Close') }, color: 'red', title: t('Could not complete action'), message: errorMessage(error), autoClose: false })); }
@@ -145,7 +172,7 @@ function Workspace() {
     function step() { const target = scrollTarget.current; if (!target || !dragRef.current) { scrollFrame.current = undefined; return; } target.element.scrollTop += target.speed; scrollFrame.current = requestAnimationFrame(step); }
     scrollFrame.current = requestAnimationFrame(step);
   }
-  function settings() { if (!library) return; form({ title: t('Preferences'), description: t('Your library stays in this browser. Removing the extension or clearing its data deletes the library.'), fields: [
+  function settings() { if (!library) return; form({ title: t('Preferences'), description: t('Removing the extension or clearing its data deletes the library stored on this device.'), fields: [
     { key: 'save', label: t('After saving tabs'), value: library.preferences.saveDisposition, options: [{ value: 'ask', label: t('Ask every time') }, { value: 'keep', label: t('Keep tabs open') }, { value: 'close', label: t('Close saved tabs') }] },
     { key: 'restore', label: t('When opening collections'), value: library.preferences.restoreMode, options: [{ value: 'ask', label: t('Ask every time') }, { value: 'tabs', label: t('Open ordinary tabs') }, { value: 'group', label: t('Open as a Chrome group') }] },
   ], onSubmit: v => mutate({ type: 'preferences', patch: { saveDisposition: v.save as 'ask' | 'keep' | 'close', restoreMode: v.restore as 'ask' | 'tabs' | 'group' } }) }); }
@@ -210,8 +237,12 @@ function Workspace() {
         <LanguageMenu />
         <button title={t('Settings')} onClick={settings} disabled={!library}><IconSettings size={18} /><span className="label">{t('Settings')}</span></button>
         <button ref={dataTransferTrigger} title={t('Data management')} aria-label={t('Data management')} onClick={() => setDataTransferOpen(true)} disabled={busy}><IconDatabase size={18} aria-hidden="true" /><span className="label">{t('Data management')}</span></button>
+        <button ref={syncTrigger} title={t('Sync')} aria-label={t('Sync')} aria-haspopup="dialog" onClick={() => { setSyncOpen(true); void useSync.getState().load(); }}>
+          <span className="sync-entry-icon" aria-hidden="true"><IconCloud size={18} />{syncTone && <span className="sync-status-dot" data-tone={syncTone} />}</span>
+          <span className="label">{t('Sync')}</span>
+        </button>
         <button title={sidebarCollapsed ? t('Expand sidebar') : t('Collapse sidebar')} aria-expanded={!sidebarCollapsed} onClick={() => updateUi({ sidebarCollapsed: !sidebarCollapsed })}>{sidebarCollapsed ? <IconLayoutSidebarLeftExpand size={18} /> : <IconLayoutSidebarLeftCollapse size={18} />}<span className="label">{t('Collapse')}</span></button>
-        <div className="local-status"><span />{t('Saved on this device')}</div>
+        <div className="local-status" title={localStatus} role="status"><span className="sync-status-dot" data-tone={syncTone} aria-hidden="true" /><span className="label">{localStatus}</span></div>
         <div className="extension-version">v{version}</div>
       </footer>
     </aside>
@@ -268,6 +299,7 @@ function Workspace() {
     {editor && <EditorDialog key={editor.key} config={editor} onClose={() => setEditor(undefined)} />}
     {choice && <ChoiceDialog {...choice} onClose={() => setChoice(undefined)} />}
     {dataTransferOpen && <DataTransferDialog onClose={() => { setDataTransferOpen(false); requestAnimationFrame(() => dataTransferTrigger.current?.focus()); }} />}
+    {syncOpen && <SyncDialog onClose={() => { setSyncOpen(false); requestAnimationFrame(() => syncTrigger.current?.focus()); }} />}
     {search && library && <Search library={library} snapshot={snapshot} onOpen={searchOpen} onJump={jump} onClose={() => setSearch(false)} />}
   </div>;
 }

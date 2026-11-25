@@ -6,7 +6,7 @@
 - 目标：把决策表 A01–A16、B01–B13、本仓库 CONTEXT.md 与 ADR 0001–0003 落成可测试的规格；HTTP 协议只引用服务端规格与「协议速查」，不重新定义。
 - 已确认结论：本机优先、整库三方合并、远端胜出、删除胜出、复活容器、未知字段随基线携带、首次关联与删除保护的阈值、权限与不内置地址等全部沿用决策表，不重问。调研另发现 14 项需要在规格中定下的事实（Q-005 至 Q-018），已按证据给出处理方式。
 - 范围与边界：同步文档、投影与还原、排序键、三方合并、引擎、首次关联、删除保护、服务端 provider、配置与基线存储、background 消息与定时、manifest 权限、同步面板与三语文案、README 与现有规范修订；不改服务端，不改本地模型 v1 与备份格式，不新增依赖。
-- Blocking 问题：Q-001 至 Q-003 已由用户回答；Q-004（Non-blocking）已由用户回答。没有 OPEN 的问题。
+- Blocking 问题：Q-001 至 Q-003 已由用户回答；Q-004（Non-blocking）已由用户回答。第 7 步发现的排序键边界 Q-019、Q-020 也已由用户批准。没有 OPEN 的问题。
 - 下一步条件：proposal、specs、design、tasks 已按本记录编写；`openspec validate --strict` 通过后等待用户审批，批准前不改业务代码。
 
 ## 输入清单
@@ -138,6 +138,9 @@
 | Q-016 | Non-blocking | DISCOVERED | [API] 载荷上限 12 MiB 是压缩后的大小；gzip 可以解压出极大的内容 | 损坏或恶意的远端文档可能耗尽内存 | 解压时累计字节数，超过 64 MiB 视为远端文档不合法 | 采纳 |
 | Q-017 | Non-blocking | DISCOVERED | [USER] ADR 0003 #3、#4 要求保留未知字段，信封可以加可选字段；`writtenBy` 是写入者信息 | 需要规定信封里未知字段和 `writtenBy` 的处理 | 信封未知字段与 `data` 未知顶层键一样随基线合并；`writtenBy` 每次由写入者整体重写，比较内容时不参与 | 采纳 |
 | Q-018 | Documentation defect | DISCOVERED | [CODE] README 第 23、36、82 行与「当前 74 条测试」 | 文档与新能力不符 | 第 4 组更新 README；测试数量在第 12 步发布时更新 | 采纳 |
+| Q-019 | Blocking | ANSWERED | [API] [fractional-indexing v3.4.0](https://github.com/rocicorp/fractional-indexing/blob/v3.4.0/src/index.js#L464-L484) 对 `(null, 'A' + '0'.repeat(25) + '1')` 返回保留的最小整数；[SPEC] 「排序键格式」要求输出合法且小于右界 | 严格照搬会生成随后被本端校验拒绝的键 | 在保留整数后加小数部分 `V` | [USER] 批准 |
+| Q-020 | Blocking | ANSWERED | [SPEC] 原规则只重排右邻项；[INFERENCE] 若 N1、N2、N3 三张卡片同键，在 N1 与 N2 之间插入 Z 时，沿用原键的 N3 会排到 Z 之前 | 投影后的顺序与本机顺序不一致 | 按 design 扩展重排区间到右侧下一个更大的键或列表末尾 | [USER] 批准 |
+| Q-021 | Blocking | ANSWERED | [SPEC] 同步先写回本机、保存 `pending`，再发送 PUT。413 和 403 `CLIENT_OUTDATED` 可能到 PUT 才返回 | 要保留已完成的写回，或为这两类错误改动同步流程 | 保留已经完成的本机写回，失败后不推进已确认基线。预检失败仍在写入前结束 | [USER] 批准 |
 
 ## 决策记录
 
@@ -161,6 +164,9 @@
 | Q-016 | 解压上限 64 MiB | [INFERENCE] | `sync-document` 校验 |
 | Q-017 | 信封未知字段随基线合并；`writtenBy` 整体重写且不参与比较 | [USER] ADR 0003 | `sync-document` |
 | Q-018 | README 第 4 组更新 | [CODE] | tasks 4.x |
+| Q-019 | 向左插入会得到保留的最小整数时，以该整数加 `V` 作为结果 | [USER] 第 7 步边界确认 | `sync-document`「在最小的非保留整数键左侧插入」 |
+| Q-020 | 同键区间内插入时，为插入点右侧连续同键的项重新赋键，其他键沿用 | [USER] 第 7 步边界确认 | `sync-document`「在三个同键项中间插入」 |
+| Q-021 | 预检失败时本机、云端及基线都不写入。PUT 返回 413 或 403 `CLIENT_OUTDATED` 时保留已完成的本机写回与 `pending`，只更新失败状态 | [USER] 第 8 步失败语义确认 | `remote-sync`「远端文档需要升级或不合法」「失败处理」与 design「一轮同步」 |
 
 ## 就绪检查
 

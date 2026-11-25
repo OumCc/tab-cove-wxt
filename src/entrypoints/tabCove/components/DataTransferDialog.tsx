@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Checkbox, Divider, FileButton, Group, Modal, Radio, Stack, Text } from '@mantine/core';
 import { useI18n, errorMessage } from '../../../i18n/index.ts';
 import { getLibrary } from '../../../services/core.ts';
-import { countLibrary, MAX_BACKUP_BYTES, parseBackup, serializeBackup } from '../../../services/libraryBackup.ts';
+import { countLibrary, MAX_BACKUP_BYTES, parseBackup } from '../../../services/libraryBackup.ts';
 import { AppError } from '../../../services/libraryModel.ts';
-import { getUiPreferences, importWithUiPreferences, restoreUiPreferences } from '../../../store/uiPreferences.ts';
+import { importWithUiPreferences, restoreUiPreferences } from '../../../store/uiPreferences.ts';
 import { useWorkspace } from '../../../store/workspace.ts';
+import { useSync } from '../../../store/sync.ts';
 import type { BackupDocument, ImportMode } from '../../../types/backup.ts';
 import type { UiPreferences } from '../../../types/uiPreferences.ts';
+import { downloadLibraryBackup } from './backupFile.ts';
 
 interface Selection { name: string; text: string; backup: BackupDocument }
 interface Preview {
@@ -34,19 +36,6 @@ async function readSelection(file: File): Promise<Selection> {
   return { name: file.name, text, backup: parseBackup(text) };
 }
 
-function download(text: string, exportedAt: string) {
-  const anchor = document.createElement('a');
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  anchor.href = url;
-  anchor.download = `tab-cove-backup-${exportedAt.replaceAll(':', '-')}.json`;
-  try { document.body.append(anchor); anchor.click(); }
-  finally {
-    anchor.remove();
-    // 给浏览器留出解析下载链接的时间，再释放对象 URL。
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-}
-
 /** 导出最新快照，或显示只读预览并在用户确认后执行一次导入。 */
 export function DataTransferDialog({ onClose }: { onClose(): void }) {
   const { locale, t } = useI18n();
@@ -56,6 +45,7 @@ export function DataTransferDialog({ onClose }: { onClose(): void }) {
   const resetFile = useRef<() => void>(null);
   const nextAction = useRef<HTMLButtonElement>(null);
   const pending = useWorkspace(s => s.pending);
+  const syncConnected = useSync(s => !!s.status?.connection);
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState(false);
   const [exportError, setExportError] = useState<Error>();
@@ -78,10 +68,7 @@ export function DataTransferDialog({ onClose }: { onClose(): void }) {
     if (exportLock.current || importLock.current) return;
     exportLock.current = true; setExporting(true); setExported(false); setExportError(undefined);
     try {
-      const library = await getLibrary({ readOnly: true });
-      const preferences = getUiPreferences();
-      const exportedAt = new Date().toISOString();
-      download(serializeBackup(library, preferences, exportedAt), exportedAt);
+      await downloadLibraryBackup();
       setExported(true);
     } catch (error) { setExportError(error instanceof Error ? error : new Error()); }
     finally { exportLock.current = false; setExporting(false); }
@@ -166,6 +153,7 @@ export function DataTransferDialog({ onClose }: { onClose(): void }) {
         {mode === 'replace'
           ? <Alert color="orange" role="status">{t('This replaces all saved content and saving and opening preferences. Open browser tabs stay as they are. Download a backup of your current library first if you want to keep it.')}</Alert>
           : <Text size="sm">{t('Adds a copy of every space. Your existing content and saving and opening preferences stay as they are.')}</Text>}
+        {syncConnected && <Text size="sm">{t('Sync is on: the imported result will sync to the cloud and your other devices.')}</Text>}
         <Checkbox checked={restore} onChange={event => setRestore(event.currentTarget.checked)} disabled={busy || flow.issue?.stale} label={t('Restore appearance, language and sidebar preferences')} />
         {flow.issue && <Alert color="red" role="alert">{errorMessage(flow.issue.error)}</Alert>}
       </>}

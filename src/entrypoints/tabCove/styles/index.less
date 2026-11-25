@@ -60,7 +60,13 @@ button { -webkit-tap-highlight-color: transparent; }
 .create-space:hover:not(:disabled), .sidebar-footer button:hover:not(:disabled) { background: var(--tc-hover); color: var(--tc-text-strong); }
 .sidebar-footer { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--tc-border); }
 .local-status { display: flex; gap: 8px; align-items: center; height: 24px; color: var(--tc-text-subtle); font-size: 11px; padding: 0 13px; white-space: nowrap; }
-.local-status span { width: 6px; height: 6px; border-radius: 50%; background: var(--tc-accent); flex-shrink: 0; }
+.sync-entry-icon { position: relative; display: flex; }
+.sync-entry-icon .sync-status-dot { position: absolute; top: 0; right: -3px; }
+.sync-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--tc-accent); flex-shrink: 0; }
+.sync-status-dot[data-tone="success"] { background: var(--mantine-color-green-6); }
+.sync-status-dot[data-tone="attention"] { background: var(--mantine-color-orange-6); }
+.sync-status-dot[data-tone="active"] { animation: sync-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes sync-pulse { to { opacity: .4; } }
 .extension-version { color: var(--tc-text-subtle); font-size: 10px; padding: 0 13px 0 27px; white-space: nowrap; }
 .sidebar-rail .sidebar .label, .sidebar-rail .search-trigger kbd, .sidebar-rail .space-item > .tool, .sidebar-rail .local-status, .sidebar-rail .extension-version { display: none; }
 .sidebar-rail .spaces-heading { height: 1px; margin: 12px 6px; background: var(--tc-border); }
@@ -236,4 +242,4 @@ button { -webkit-tap-highlight-color: transparent; }
 .theme-description { display: block; color: var(--tc-text-muted); font-size: 11px; line-height: 1.4; }
 @media (max-width: 1280px) { .main-panel { padding: 24px 24px 32px; } .space-stats { display: block; margin-left: 34px; margin-top: -4px; width: 100%; } .card-grid { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); } }
 @media (max-width: 960px) { :root { --rightbar-width: 240px; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } .sync-status-dot { animation: none !important; } }

@@ -3,22 +3,22 @@ import { browser } from 'wxt/browser';
 import { nanoid } from 'nanoid';
 import { defineBackground } from 'wxt/utils/define-background';
 import { onMessage, sendMessage } from '../../types/messaging.ts';
-import { AppError } from '../../services/libraryModel.ts';
-import { createLibraryRepository } from '../../services/libraryRepository.ts';
+import { createLibraryRepository, type LibraryCommitEvent } from '../../services/libraryRepository.ts';
 import { libraryStorage } from '../../utils/storage/index.ts';
 import { chromePort, liveTab, isVisibleBrowserTab } from './modules/tabOperations/adapter.ts';
 import { operate, previewSave } from './modules/tabOperations/service.ts';
 import registerWorkspaceAction from './modules/iconClickOpenTabCove.ts';
-import type { Result } from '../../types/core.ts';
+import { result } from './modules/result.ts';
+import { registerSync } from './modules/sync/index.ts';
 import type { BrowserSnapshot, LiveGroup } from '../../types/browser.ts';
 
 export default defineBackground(() => {
-  const repo = createLibraryRepository(libraryStorage, nanoid, browser.i18n.getMessage('defaultSpaceName'));
+  let forwardCommit: (event: LibraryCommitEvent) => void = () => {};
+  const repo = createLibraryRepository(libraryStorage, nanoid, browser.i18n.getMessage('defaultSpaceName'), {
+    onCommit: event => forwardCommit(event),
+  });
+  forwardCommit = registerSync(repo).notifyCommit;
   const epoch = nanoid(); let sequence = 0; let timer: ReturnType<typeof setTimeout> | undefined;
-  async function result<T>(run: () => Promise<T>): Promise<Result<T>> {
-    try { return { ok: true, value: await run() }; }
-    catch (error) { return { ok: false, code: error instanceof AppError ? error.code : 'BROWSER_OPERATION_FAILED', message: error instanceof AppError ? error.message : 'The browser could not complete this action. Refresh and try again.' }; }
-  }
   function changed() {
     clearTimeout(timer);
     timer = setTimeout(() => { void sendMessage('browser:changed', { epoch, sequence: ++sequence }).catch(() => undefined); }, 80);
