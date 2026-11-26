@@ -69,8 +69,8 @@
 
 ## 5. 端到端验证
 
-- [ ] 5.1 新增 `scripts/compare-backups.mjs`：输入两份备份 JSON，比较空间、集合、卡片（ID、名称、标题、网址、组颜色、顺序）与行为偏好，忽略 `revision`、`exportedAt` 和界面偏好 — 验证：两份内容相同的备份退出码为 0；改动一张卡片标题或顺序后退出码为 1 并输出差异的实体路径；脚本不在 `src/` 下，构建产物中没有它。
-- [ ] 5.2 在 `openspec/changes/add-remote-sync/validation.md` 写出双配置文件验收矩阵：每项写明 A、B 两个配置文件里各做什么、预期结果和核对方式（比较脚本、服务端 `library:history`、面板状态） — 验证：矩阵至少包含首次关联的三种情况；不同实体的并发修改；同字段冲突；删除与编辑；删除容器与新增；一侧合并集合、另一侧往原集合新增；双方重排与同位置插入；跨空间移动；双方离线修改后恢复联网；同步过程中在 `chrome://serviceworker-internals` 停掉 service worker；超过删除阈值的继续与暂不同步；导入备份（追加与替换）后的同步；吊销 key（401）；服务端暂停后恢复（期间本机编辑照常，`local-persistence`「已连接同步但服务器不可达」）；扩展重新加载后配置仍在；断开后重新连接；每项标出对应的规格 Scenario。
+- [x] 5.1 新增 `scripts/compare-backups.mjs`：输入两份备份 JSON，比较空间、集合、卡片（ID、名称、标题、网址、组颜色、顺序）与行为偏好，忽略 `revision`、`exportedAt` 和界面偏好 — 验证：两份内容相同的备份退出码为 0；改动一张卡片标题或顺序后退出码为 1 并输出差异的实体路径；脚本不在 `src/` 下，构建产物中没有它。
+- [x] 5.2 在 `openspec/changes/add-remote-sync/validation.md` 写出双配置文件验收矩阵：每项写明 A、B 两个配置文件里各做什么、预期结果和核对方式（比较脚本、服务端 `library:history`、面板状态） — 验证：矩阵至少包含首次关联的三种情况；不同实体的并发修改；同字段冲突；删除与编辑；删除容器与新增；一侧合并集合、另一侧往原集合新增；双方重排与同位置插入；跨空间移动；双方离线修改后恢复联网；同步过程中在 `chrome://serviceworker-internals` 停掉 service worker；超过删除阈值的继续与暂不同步；导入备份（追加与替换）后的同步；吊销 key（401）；服务端暂停后恢复（期间本机编辑照常，`local-persistence`「已连接同步但服务器不可达」）；扩展重新加载后配置还在；断开后重新连接；每项标出对应的规格 Scenario。
 - [ ] 5.3 用线上服务端按矩阵逐项执行（需要浏览器操作的一次给出一组步骤，由用户执行后反馈；比较脚本与 `library:history` 的输出由实施者判断） — 验证：每项都有结果；每项结束后 A、B 两份备份经比较脚本一致；service worker 中途停止、412、离线恢复三类场景没有重复或丢失。
 - [ ] 5.4 修复执行中发现的问题 — 验证：每个问题先有能复现它的自动化测试，修复后该测试与受影响的矩阵项重新通过；问题出在规格本身时停下回到 research，由用户决定后再改。
 - [ ] 5.5 第 5 组验收 — 验证：`validation.md` 覆盖矩阵全部项目，没执行的项写明原因；`pnpm run test`、`pnpm run compile`、`pnpm run build` 通过；`fnm exec --using v22.22.1 openspec validate add-remote-sync --strict --no-interactive` 通过；提醒用户吊销验收用户的 key。
