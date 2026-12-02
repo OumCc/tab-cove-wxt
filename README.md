@@ -58,9 +58,9 @@ GitHub 安装版需要手动更新。先在 Tab Cove 的「数据管理」中[�
 
 ### 隐私与数据删除
 
-正式环境通过 HTTPS 传输。服务端以 gzip 压缩的明文保存同步内容（`enc: "none"`），服务端管理员可以查看卡片标题和网址。资料会进入加密保存的异地备份。请避免收藏包含登录令牌的网址。
+正式环境通过 HTTPS 传输。服务端以 gzip 压缩的明文保存同步内容（`enc: "none"`），服务端管理员可以查看卡片标题和网址。请避免收藏包含登录令牌的网址。
 
-要删除云端数据，请通过获取密钥时的私下渠道联系服务端管理员。管理员会删除你的云端资料库、全部历史版本和访问密钥。本机资料库会保留。服务端本地备份保留 14 天，异地备份最长保留 30 天，删除后的备份副本最迟 30 天过期。
+当前服务每天在 VPS 上备份，保留 14 天，异地备份暂未启用。要删除云端数据，请通过获取密钥时的私下渠道联系服务端管理员。管理员会删除你的云端资料库、全部历史版本和访问密钥。本机资料库会保留，已有备份副本随保留期到期。 [天使用户接入说明](docs/angel-sync-onboarding.md)
 
 ## 构建与加载
 
@@ -118,4 +118,6 @@ pnpm run preview:ui
 
 通过地址参数切换同步状态，例如 `?sync=awaiting-first-link`、`?sync=awaiting-deletion`、`?sync=error-server`。连接流程可使用文档地址 `https://203.0.113.10` 和假密钥 `preview-access-key`，`?permission=deny` 可模拟拒绝授权，`?sync=idle&library=empty` 可查看资料库同步后没有空间的界面。
 
-参见 [备份与迁移验证记录](openspec/changes/archive/2026-11-17-add-library-import-export/validation.md) 和 [首版工作台验证记录](openspec/changes/archive/2026-11-17-rebuild-local-tab-workspace/validation.md)。
+本次发布准备运行了 248 项自动化测试，247 项通过，1 项需要配置真实服务端的契约测试按默认配置跳过。两份 Chrome 配置文件连到线上服务的验收记录见 [远程同步端到端验收](openspec/changes/archive/2026-12-02-add-remote-sync/validation.md)。
+
+历史验证记录见 [备份与迁移](openspec/changes/archive/2026-11-17-add-library-import-export/validation.md) 和 [首版工作台](openspec/changes/archive/2026-11-17-rebuild-local-tab-workspace/validation.md)。
