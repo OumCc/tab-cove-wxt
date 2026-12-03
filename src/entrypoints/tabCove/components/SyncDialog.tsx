@@ -327,8 +327,8 @@ export function SyncDialog({ onClose }: { onClose(): void }) {
           <Stack gap={6}>
             <Text size="sm">{t('Sync includes spaces, collections, cards, their order, group colors, and saving and opening preferences.')}</Text>
             <Text size="sm">{t('Interface preferences and site icons stay on this device.')}</Text>
-            <Text size="sm">{t('The server stores titles and URLs as gzip-compressed plaintext. Server administrators can read them, and your data is included in off-site backups.')}</Text>
-            <Text size="sm">{t('Avoid saving links with sign-in tokens. Contact your administrator to request deletion of your cloud data. Backup copies expire within 30 days.')}</Text>
+            <Text size="sm">{t('The server stores titles and URLs as gzip-compressed plaintext. Server administrators can read them.')}</Text>
+            <Text size="sm">{t('Avoid saving links with sign-in tokens. Contact your administrator to request deletion of cloud data or learn where backups are kept and for how long.')}</Text>
           </Stack>
           {permissionDenied && <Alert color="orange" role="alert">{t('Allow access to this server to connect.')}</Alert>}
           {connectFailure && <FailureNotice failure={connectFailure} />}
